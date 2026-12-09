@@ -1,0 +1,74 @@
+# 雲端測試：每次推到 pending（Claude 準備好的更新）或 claude/* 分支時，在真的 Windows、Mac、Linux 上跑全部測試。
+# 收更新.bat 要等這裡全部通過，才會把那一版發佈到 main（手機只會更新到 main 上的版本）。
+name: 測試
+
+on:
+  push:
+    branches: [pending, "claude/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+            python: "3.12"
+          - os: macos-latest          # 最接近手機上的 a-Shell（Apple 系統、Python 3.11）
+            label: Mac
+            python: "3.11"
+          - os: ubuntu-latest
+            label: Linux
+            python: "3.12"
+          - os: ubuntu-latest         # 舊版 Python 也要能跑
+            label: Linux Python 3.9
+            python: "3.9"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONIOENCODING: utf-8
+      MAGPIE_TEST_NO_NETWORK: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: 版本號檢查（pending 的版本要比 main 新）
+        if: matrix.label == 'Linux' && github.ref == 'refs/heads/pending'
+        shell: bash
+        run: |
+          if git rev-parse --verify -q origin/main >/dev/null; then
+            new=$(python -c "import magpie; print(magpie.__version__)")
+            old=$(git show origin/main:magpie/__init__.py | sed -n 's/^__version__ = "\(.*\)"/\1/p')
+            echo "main = v$old，pending = v$new"
+            python -c "import sys; p=lambda v: tuple(int(x) for x in v.split('.')); sys.exit(0 if p('$new') > p('$old') else 1)" \
+              || { echo "::error::pending 的版本 v$new 沒有比 main 的 v$old 新"; exit 1; }
+          else
+            echo "main 還不存在（第一版），略過"
+          fi
+
+      - name: 安裝下載引擎（和手機上一樣：最新版 yt-dlp、gallery-dl）
+        run: python -m pip install --upgrade yt-dlp gallery-dl
+
+      - name: 全部測試
+        run: python -m unittest discover -s tests -t . -v
+
+      - name: 命令列能跑
+        shell: bash
+        run: |
+          export MAGPIE_HOME="$RUNNER_TEMP/magpie_home"
+          python run.py version
+          python run.py doctor --offline
+          python run.py config quality=720
+          python run.py help > /dev/null

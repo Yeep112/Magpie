@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+# 使用者資料：永遠不進 repo
+cookies/
+*.cookies.txt
+config.json
+queue.json
+last_run.json
+update_state.json
+logs/

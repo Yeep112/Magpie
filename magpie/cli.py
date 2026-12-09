@@ -1,0 +1,216 @@
+"""命令列。在 a-Shell 裡（APP = ~/Documents/Magpie/app）：
+
+  python $APP/run.py <網址或分享文字>    下載
+  python $APP/run.py done                「Magpie Save」捷徑存完照片後清空待存區
+  python $APP/run.py queue [run|clear]   看 / 補下載 / 清掉離線時記下的連結
+  python $APP/run.py config [名稱=值]    看 / 改設定
+  python $APP/run.py doctor              檢查環境（套件、ffmpeg、網路、cookies）
+  python $APP/run.py update              更新 Magpie 和下載引擎
+  python $APP/run.py setup               第一次安裝（install.py 會自動跑）
+  python $APP/run.py version
+"""
+import argparse
+import os
+import shlex
+import shutil
+import sys
+
+from . import __version__, config, core, media, network, paths, queue, sites, updater
+from .legal import DISCLAIMER
+
+HELP = __doc__
+
+
+def _out(msg=""):
+    try:
+        print(msg, flush=True)
+    except UnicodeEncodeError:                         # 舊的 Windows 主控台（cp950）印不出 emoji、韓文時
+        enc = sys.stdout.encoding or "utf-8"
+        print(str(msg).encode(enc, errors="replace").decode(enc), flush=True)
+
+
+def _open_url(url):
+    """iPhone 上打開網址（例如叫出捷徑）；電腦上不做事。"""
+    if paths.is_ios():
+        os.system("open " + shlex.quote(url))
+        return True
+    return False
+
+
+def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None):
+    log = log or _out
+    is_online = is_online or network.online
+    cfg = config.load()
+    urls = []
+    for t in texts:
+        urls.extend(u for u in sites.extract_urls(t) if u not in urls)
+    if not urls:
+        _out("沒有找到網址。用法：python run.py <網址>（說明：python run.py help）")
+        return 2
+
+    online = is_online()
+    already_queued = {it["url"] for it in queue.load()}
+    if online:
+        backlog = [u for u in queue.due() if u not in urls]
+        if backlog:
+            _out(f"先補下載離線時記下的 {len(backlog)} 個連結")
+        work = backlog + urls
+    else:
+        backlog, work = [], urls
+
+    results = []
+    for i, url in enumerate(work, 1):
+        site = sites.detect(url)
+        _out(f"[{i}/{len(work)}] {site.label}：{url}")
+        res = core.grab(url, cfg, engines=engines, is_online=lambda: online, log=log)
+        if res.ok:
+            queue.mark(url, True)                            # 成功：從離線佇列拿掉（如果在裡面）
+        elif url in already_queued:
+            queue.mark(url, False, res.message[:200])       # 補下載又失敗：記一次，失敗太多次就不再自動重試
+        icon = {"ok": "✓", "queued": "◷", "need_login": "🔒"}.get(res.status, "✗")
+        _out(f"  {icon} {res.message}")
+        for n in res.notes:
+            _out(f"    · {n}")
+        results.append(res)
+
+    core.write_last_run(results)
+    if online:
+        msg = updater.maybe_auto_update(cfg, is_online)
+        if msg:
+            _out(f"⇪ {msg}")
+
+    n_inbox = len([p for p in paths.inbox().iterdir() if media.is_media(p)])
+    if n_inbox:
+        _out(f"→ {n_inbox} 個檔案在 Magpie/inbox，等捷徑存進照片")
+    if shortcut:
+        _open_url("shortcuts://")                    # 回到捷徑，讓它接著把檔案存進照片
+    failed = [r for r in results if r.status in ("failed", "need_login") and r.url in urls]
+    return 1 if failed else 0
+
+
+def cmd_done():
+    n = core.finish_inbox()
+    _out(f"待存區清空了（{n} 個）")
+    return 0
+
+
+def cmd_queue(action, is_online=None, engines=None):
+    items = queue.load()
+    if action == "clear":
+        queue.clear()
+        _out(f"清掉 {len(items)} 個連結")
+        return 0
+    if action == "run":
+        urls = queue.due()
+        if not urls:
+            _out("沒有要補下載的連結")
+            return 0
+        return cmd_grab(urls, is_online=is_online, engines=engines)
+    if not items:
+        _out("離線佇列是空的")
+        return 0
+    _out(f"離線時記下的連結（{len(items)} 個）：")
+    for it in items:
+        tries = int(it.get("tries", 0))
+        extra = f"，試過 {tries} 次：{it.get('last_error', '')[:80]}" if tries else ""
+        _out(f"  • {it['url']}（{it.get('added', '')}{extra}）")
+    _out("有網路時下載任何東西都會順便補下載；也可以打：python run.py queue run")
+    return 0
+
+
+def cmd_config(assignments):
+    cfg = config.load()
+    if assignments:
+        try:
+            cfg = config.set_values(cfg, assignments)
+        except ValueError as e:
+            _out(f"✗ {e}")
+            return 2
+        config.save(cfg)
+        _out("已儲存。")
+    _out(f"設定（{paths.config_file()}）：")
+    _out(config.describe(cfg))
+    return 0
+
+
+def cmd_doctor(check_network=True):
+    from .engines import cookie_file_for, default_runner, load_engines
+    cfg = config.load()
+    _out(f"Magpie v{__version__}   Python {sys.version.split()[0]}   {'iPhone / iPad（a-Shell）' if paths.is_ios() else sys.platform}")
+    _out(f"資料夾：{paths.home()}")
+    for name, engine in load_engines().items():
+        ok, info = engine.available()
+        _out(f"  {'✓' if ok else '✗'} {name}：{info}")
+    code = default_runner(["ffmpeg", "-version"]) if paths.is_ios() else (0 if shutil.which("ffmpeg") else 127)
+    _out(f"  {'✓' if code == 0 else '·'} ffmpeg：{'可以合成高畫質影片' if code == 0 else '沒有（高畫質影片會改抓單一檔）'}")
+    if check_network:
+        _out(f"  {'✓' if network.online() else '✗'} 網路")
+    found = [s.label for s in sites.SITES if cookie_file_for(s, cfg)]
+    _out(f"  登入 cookies：{'、'.join(found) if found else '沒有（Instagram、Weverse 可能需要）'}")
+    _out(f"  離線佇列：{len(queue.load())} 個；待存照片：{len([p for p in paths.inbox().iterdir() if media.is_media(p)])} 個")
+    return 0
+
+
+def cmd_update(engines_too=True):
+    updated, msg = updater.update_app(log=_out)
+    _out(msg)
+    if engines_too:
+        ok = updater.upgrade_engines(log=_out)
+        _out("下載引擎已更新" if ok else "下載引擎更新失敗（可以在 a-Shell 打：pip install --upgrade yt-dlp gallery-dl）")
+    updater.mark_checked()
+    return 0
+
+
+def cmd_setup():
+    for fn in (paths.inbox, paths.downloads, paths.cookies_dir, paths.logs_dir):
+        fn()
+    if not paths.config_file().exists():
+        config.save(config.load())
+    from .engines import load_engines
+    missing = [n for n, e in load_engines().items() if not e.available()[0]]
+    if missing:
+        updater.upgrade_engines(log=_out)
+    app = paths.app_dir()
+    _out("")
+    _out(DISCLAIMER)
+    _out("")
+    _out("安裝好了。捷徑裡「Execute Command」要填的指令：")
+    _out(f'  下載（在 App 裡執行）：python {app}/run.py --shortcut "（捷徑輸入）"')
+    _out(f"  存完照片後（在背景執行）：rm -f {paths.home()}/inbox/*")
+    _out("詳細步驟見 README 的「設定捷徑」。")
+    return 0
+
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="magpie", add_help=False)
+    p.add_argument("args", nargs="*")
+    p.add_argument("--shortcut", action="store_true", help="從捷徑呼叫：下載完回到捷徑")
+    p.add_argument("--no-engines", action="store_true", help="update 時不更新 yt-dlp / gallery-dl")
+    p.add_argument("-h", "--help", action="store_true")
+    return p
+
+
+def main(argv=None):
+    ns, unknown = build_parser().parse_known_args(sys.argv[1:] if argv is None else argv)
+    args = ns.args
+    if ns.help or not args or args[0] in ("help", "說明"):
+        _out(HELP)
+        _out(DISCLAIMER)
+        return 0
+    cmd, rest = args[0], args[1:]
+    if cmd == "version":
+        _out(f"Magpie v{__version__}")
+        return 0
+    if cmd == "done":
+        return cmd_done()
+    if cmd == "queue":
+        return cmd_queue(rest[0] if rest else "list")
+    if cmd == "config":
+        return cmd_config(rest)
+    if cmd == "doctor":
+        return cmd_doctor(check_network="--offline" not in unknown)
+    if cmd == "update":
+        return cmd_update(engines_too=not ns.no_engines)
+    if cmd == "setup":
+        return cmd_setup()
+    return cmd_grab(args, shortcut=ns.shortcut)

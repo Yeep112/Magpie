@@ -1,0 +1,11 @@
+{
+  "version": "0.1.0",
+  "date": "2026-12-10",
+  "notes": [
+    "第一版：從分享選單把 Instagram、Facebook、Threads、Weverse、YouTube、Pinterest、X、TikTok 的照片和影片存到手機",
+    "全部在你的 iPhone（a-Shell）上下載，不經過第三方下載網站",
+    "沒網路時先記下連結，有網路時自動補下載",
+    "需要登入的網站可以放 cookies（只存在你的手機上）",
+    "每天自動檢查新版本"
+  ]
+}

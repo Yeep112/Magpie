@@ -1,1 +1,117 @@
-# Magpie
+# Magpie 🐦‍⬛
+
+把 Instagram、Facebook、Threads、Weverse、YouTube、Pinterest、X、TikTok 的**照片和影片**，從 iPhone 的分享選單直接存進「照片」。
+
+- **全部在你自己的 iPhone 上下載**（a-Shell 裡的 Python + 開源的 yt-dlp、gallery-dl），不經過任何第三方下載網站，也不會執行網站傳回來的任何指令。
+- **沒網路也能按**：先把連結記下來，下次有網路時自動補下載。
+- **每天自動更新**：只會更新到開發者測試、發佈過的版本。
+- 免費。
+
+> ⚠️ 使用前請先看 [免責聲明](#免責聲明)。
+
+---
+
+## 安裝（第一次，約 5 分鐘）
+
+1. App Store 安裝 **a-Shell**（免費。注意不是 a-Shell mini，mini 沒有 Python）。
+2. 打開 a-Shell，貼上這一行、按 Enter：
+   ```
+   curl -L https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py -o install.py && python install.py
+   ```
+   會下載 Magpie、安裝下載引擎，最後顯示「安裝好了」。
+3. 照 [docs/捷徑設定.md](docs/捷徑設定.md) 建一個叫 **Magpie** 的捷徑（約 3 分鐘，只要做一次）。
+
+## 使用
+
+在 Instagram / YouTube / Pinterest… 按「分享」→ 選 **Magpie**。
+會跳到 a-Shell 下載，完成後自動回到捷徑，把照片和影片存進「照片」。
+
+存不進照片的格式（例如只有聲音的 m4a、webm 影片）會放在「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads**。
+
+## 支援的網站
+
+| 網站 | 狀態 | 備註 |
+|---|---|---|
+| YouTube | ✓ | 影片、Shorts；`audio_only=true` 可以只抓聲音 |
+| Instagram | ✓ | 貼文、圖集、Reels；**多半要登入**（放 cookies，見下面） |
+| Facebook | ✓ | 公開的影片、Reels；私人 / 社團要 cookies |
+| Pinterest | ✓ | 圖片、GIF 原檔、影片 |
+| X（Twitter） | ✓ | 有些貼文要 cookies |
+| TikTok | ✓ | |
+| Weverse | △ | **幾乎都要登入**（放 cookies） |
+| Threads | △ | 支援還在補強；抓不到時至少會存網頁預覽圖 |
+| 其他網站 | △ | yt-dlp 支援的上千個網站多半可以 |
+
+每個網站會依序試好幾種下載方式，一種不行就換下一種。
+
+## 需要登入的網站（cookies）
+
+Instagram、Weverse 等網站要登入才看得到內容。Magpie **不會向你要密碼**，而是用你瀏覽器的登入狀態（cookies）：
+
+1. 在電腦的 Chrome 安裝免費擴充功能 **Get cookies.txt LOCALLY**。
+2. 用 Chrome 登入該網站（例如 instagram.com），點擴充功能 → **Export**。
+3. 把檔案改名成 `instagram.txt`（Weverse 就叫 `weverse.txt`、Facebook `facebook.txt`、X `x.txt`）。
+4. 傳到 iPhone（iCloud 雲碟、AirDrop 都可以），在「檔案」app 移到 **我的 iPhone › a-Shell › Magpie › cookies**。
+
+注意：
+- cookies 等於你的登入狀態，**不要傳給別人**；它只存在你的手機上，Magpie 不會上傳到任何地方。
+- 過一陣子會失效。又出現「🔒 需要登入」時，重新匯出一次。
+- 短時間大量下載可能讓網站暫時限制你的帳號，請適量使用。
+
+## 設定
+
+在 a-Shell 打 `python ~/Documents/Magpie/app/run.py config` 看全部設定；改設定例如：
+
+```
+python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
+```
+
+| 設定 | 預設 | 說明 |
+|---|---|---|
+| `save_to` | photos | `photos` = 存進照片；`files` = 存到檔案 app（Magpie/downloads） |
+| `quality` | best | 影片畫質上限：best / 1080 / 720 / 480 |
+| `audio_only` | false | 只下載聲音（m4a，放在檔案 app） |
+| `merge_hd` | true | 高畫質影像和聲音分開時，用 ffmpeg 合成；失敗自動改抓單一檔 |
+| `keep_copy` | false | 存進照片的同時，檔案 app 也留一份 |
+| `use_cookies` | true | 有 cookies 就用 |
+| `auto_update` | true | 每天自動檢查新版本 |
+
+## 其他指令（在 a-Shell 裡）
+
+先打 `APP=~/Documents/Magpie/app`，之後：
+
+| 指令 | 做什麼 |
+|---|---|
+| `python $APP/run.py <網址>` | 直接下載（不經過捷徑） |
+| `python $APP/run.py queue` | 看離線時記下的連結；`queue run` 立刻補下載；`queue clear` 清掉 |
+| `python $APP/run.py doctor` | 檢查環境：下載引擎、ffmpeg、網路、cookies |
+| `python $APP/run.py update` | 立刻更新 Magpie 和下載引擎（網站改版、突然抓不到時先試這個） |
+| `python $APP/run.py done` | 手動清空待存區（Magpie/inbox） |
+
+## 常見問題
+
+- **突然抓不到某個網站**：網站常改版。先 `update`（會一起更新 yt-dlp、gallery-dl）；還是不行，把 a-Shell 畫面截圖給開發者。
+- **出現「🔒 需要登入」**：照上面「cookies」做；已經有 cookies 就重新匯出一次。
+- **「◷ 已記下來」**：當時沒網路或網路不穩，下次有網路時下載任何東西都會順便補抓。
+- **YouTube 畫質比較低**：高畫質需要 ffmpeg 合成，合成失敗時會改抓單一檔版本（YouTube 的單一檔通常只有 360p）。`doctor` 會顯示 ffmpeg 能不能用。
+
+## 在電腦上用
+
+```
+pip install yt-dlp gallery-dl
+python run.py <網址>
+```
+檔案會放在 文件 › Magpie。
+
+## 免責聲明
+
+- Magpie 是給個人備份、離線觀看用的工具；下載內容的著作權屬於原作者或權利人。
+- 使用者必須自行確認自己有權下載、保存該內容，並遵守各網站的服務條款與所在地的著作權法；不得用於散布、轉售、重新上傳或其他侵害他人權利的用途。
+- 本軟體依「現狀」提供，不提供任何擔保（見 [LICENSE](LICENSE)）。因使用本軟體產生的任何著作權爭議、帳號被限制或停權、資料遺失或其他損害，一概由使用者自行負責，與開發者無關。
+- 本軟體與 Instagram、Facebook、Threads、Weverse、YouTube、Pinterest、X、TikTok 等平台沒有任何關係，也沒有獲得它們的授權或背書。
+
+完整中英文版：[DISCLAIMER.md](DISCLAIMER.md)。授權：MIT。
+
+---
+
+開發者文件：[docs/README.md](docs/README.md)　｜　發佈流程：[發佈與更新.md](發佈與更新.md)

@@ -1,0 +1,90 @@
+"""認得哪些網站、每個網站依序用哪些下載方式。
+
+要支援新網站：在 SITES 加一筆（網站代號、名稱、網域、依序嘗試的引擎、需不需要登入的提示）。
+引擎：ytdlp（yt-dlp，影片為主）、gallerydl（gallery-dl，照片、圖集為主）、ogmeta（只讀網頁的預覽圖 / 影片，不需要任何套件）。
+"""
+import re
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+
+@dataclass(frozen=True)
+class Site:
+    key: str
+    label: str
+    domains: tuple
+    engines: tuple
+    login_hint: str = ""
+
+
+SITES = (
+    Site("youtube", "YouTube", ("youtube.com", "youtu.be", "youtube-nocookie.com"), ("ytdlp",)),
+    Site("instagram", "Instagram", ("instagram.com", "instagr.am"), ("gallerydl", "ytdlp", "ogmeta"),
+         "Instagram 多半要登入才抓得到：把 cookies 存成 Magpie/cookies/instagram.txt（見 README「登入」）"),
+    Site("facebook", "Facebook", ("facebook.com", "fb.watch", "fb.com", "fb.me"), ("ytdlp", "gallerydl", "ogmeta"),
+         "私人或社團的貼文要登入：把 cookies 存成 Magpie/cookies/facebook.txt"),
+    Site("threads", "Threads", ("threads.net", "threads.com"), ("gallerydl", "ytdlp", "ogmeta"),
+         "Threads 的支援還在補強；抓不到時把連結貼給 Claude 一起改"),
+    Site("weverse", "Weverse", ("weverse.io",), ("ytdlp", "gallerydl", "ogmeta"),
+         "Weverse 幾乎都要登入：把 cookies 存成 Magpie/cookies/weverse.txt"),
+    Site("pinterest", "Pinterest", ("pinterest.com", "pin.it", "pinimg.com"), ("gallerydl", "ytdlp", "ogmeta")),
+    Site("x", "X（Twitter）", ("x.com", "twitter.com"), ("gallerydl", "ytdlp", "ogmeta"),
+         "有些貼文要登入：把 cookies 存成 Magpie/cookies/x.txt"),
+    Site("tiktok", "TikTok", ("tiktok.com",), ("ytdlp", "gallerydl")),
+)
+
+OTHER = Site("other", "其他網站", (), ("ytdlp", "gallerydl", "ogmeta"))
+
+# 國家網域（pinterest.jp、pinterest.co.uk…）也要認得
+_PINTEREST_RE = re.compile(r"(^|\.)pinterest\.[a-z.]+$")
+
+_URL_RE = re.compile(r"https?://[^\s<>\"'，。、「」]+", re.IGNORECASE)
+# 分享文字裡常見沒有 https:// 的短網址（pin.it/xxxx、youtu.be/xxxx）
+_BARE_RE = re.compile(r"(?<![\w/.])((?:pin\.it|youtu\.be|fb\.watch)/[\w\-]+)", re.IGNORECASE)
+
+
+def extract_urls(text):
+    """從分享進來的文字找出所有網址（保留順序、去掉重複；結尾的標點去掉）。"""
+    if not text:
+        return []
+    found = []
+    for m in _URL_RE.finditer(text):
+        found.append(m.group(0).rstrip(").,!?;:]}>」』）"))
+    for m in _BARE_RE.finditer(text):
+        found.append("https://" + m.group(1))
+    out = []
+    for u in found:
+        if u not in out:
+            out.append(u)
+    return out
+
+
+def host_of(url):
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return ""
+    return host[4:] if host.startswith("www.") else host
+
+
+def _match(host, domain):
+    return host == domain or host.endswith("." + domain)
+
+
+def detect(url):
+    host = host_of(url)
+    if not host:
+        return OTHER
+    for site in SITES:
+        if any(_match(host, d) for d in site.domains):
+            return site
+        if site.key == "pinterest" and _PINTEREST_RE.search(host):
+            return site
+    return OTHER
+
+
+def by_key(key):
+    for site in SITES:
+        if site.key == key:
+            return site
+    return OTHER

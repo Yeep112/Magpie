@@ -1,0 +1,38 @@
+# Magpie：給 Claude 的專案說明（AI 程式審查也照這份）
+
+iPhone 用的社群媒體下載器：在分享選單按「Magpie」→ a-Shell 裡的 Python 下載 → 捷徑存進照片。
+支援 Instagram、Facebook、Threads、Weverse、YouTube、Pinterest、X、TikTok。介面和訊息一律**繁體中文**。
+
+## 共用的固定規則（所有 Yeep 的軟體都一樣）
+
+- **開始改之前先讀 `docs/worklog.md`**，再看 GitHub 上 `pending` 和 `claude/*` 分支有沒有還沒發佈的工作；
+  改完把這次改了什麼、改哪些檔案、為什麼、還沒做完的記進 `docs/worklog.md`。
+- 回覆用繁體中文、條列式；每次回答最後附上「目前版本可改進的地方」。
+- 交付時告訴使用者版本號；commit 第一行格式「Magpie v<版本>：<重點>」。
+- 版本號以 repo 目前的狀態為準（main 上最新的；已經發佈就往下一個號碼做）。版本號在 `magpie/__init__.py` 和 `release.json` 兩處，要一致（測試會檢查）。
+- 發佈走 pending 流程：Claude 只推 pending，雲端測試沒通過不算完成。不要直接推 main、不要在 GitHub 按 Merge。
+- 要付費的東西先問使用者，以免費的做法為主。
+- 每個功能都要有離線時的行為（使用者常在外面、網路不穩）：沒網路時記進離線佇列，有網路再補。
+
+## Magpie 自己的規則
+
+1. **不執行遠端給的東西**：程式只能根據網址和本機設定決定要做什麼。不要讓任何網站或伺服器的回應決定執行指令、
+   打開網址、重新開機等動作（參考對象 AIO Downloader 就是由伺服器下指令的設計，這正是我們重寫的原因）。
+2. **不放個人資料**（公開 repo）：cookies、config.json、下載的檔案都在使用者手機的 `~/Documents/Magpie`，永遠不進 repo。
+   不向使用者要密碼；需要登入的網站一律用使用者自己匯出的 cookies 檔。
+3. **Python 3.9 起都要能跑**（a-Shell 的 Python 版本會變）；不能用 match、`X | Y` 型別等新語法（測試會檢查）。
+4. **`magpie/` 只能 import 標準函式庫**；yt-dlp、gallery-dl 只能在引擎裡、函式裡 import，沒裝時要給中文提示，不能讓整個程式壞掉。
+5. **iPhone 的限制**：a-Shell 的 ffmpeg、pip、open 是內建指令，不是檔案 —— subprocess 和 shutil.which 找不到，要用
+   `os.system`（見 `engines.default_runner`、`cli._open_url`、`updater.upgrade_engines`）。
+6. 讀寫文字檔一定要 `encoding="utf-8"`（測試會檢查）。
+7. **免責聲明**：`magpie/legal.py`、`DISCLAIMER.md`、README 三處內容要一致；不要刪掉或弱化。
+8. 新功能要有測試（`tests/`，用 unittest，不需要 pytest）；不能在測試裡真的連網下載。
+
+## 架構
+
+見 `docs/README.md`。要支援新網站：`magpie/sites.py` 加一筆；新的下載方式：`magpie/engines/` 加一個模組。
+
+## 發佈流程
+
+Claude 推到 `pending` → 雲端測試（`.github/workflows/test.yml`，Windows、Mac、Linux、Python 3.9）→
+使用者在電腦雙擊 `D:\Magpie\收更新.bat`（再測一次）→ 發佈到 main → 手機上的 Magpie 每天自動更新到 main。詳見 `發佈與更新.md`。

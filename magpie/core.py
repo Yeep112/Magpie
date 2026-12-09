@@ -1,0 +1,168 @@
+"""下載一個網址的完整流程：判斷網站 → 依序試引擎 → 整理檔名 → 放到「照片待存區」或「檔案」。"""
+import shutil
+import time
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import __version__, jsonfile, media, network, paths, queue, sites
+from .engines import EngineError, Job, NeedLogin, Unsupported, cookie_file_for, load_engines
+
+_NET_WORDS = ("timed out", "timeout", "connection", "network", "name resolution", "unreachable",
+              "temporary failure", "getaddrinfo", "ssl", "reset by peer")
+
+
+@dataclass
+class Result:
+    url: str
+    site: str = ""
+    status: str = "failed"          # ok / queued / failed / need_login
+    engine: str = ""
+    files: list = field(default_factory=list)       # 最後存放的位置（字串）
+    to_photos: int = 0
+    to_files: int = 0
+    message: str = ""
+    notes: list = field(default_factory=list)
+
+    @property
+    def ok(self):
+        return self.status == "ok"
+
+    def as_dict(self):
+        return {"url": self.url, "site": self.site, "status": self.status, "engine": self.engine,
+                "files": self.files, "to_photos": self.to_photos, "to_files": self.to_files,
+                "message": self.message, "notes": self.notes}
+
+
+def looks_like_network_error(text):
+    low = str(text).lower()
+    return any(w in low for w in _NET_WORDS)
+
+
+def place(files, site, cfg):
+    """下載好的檔案 → 照片待存區（inbox）或 downloads/<網站>/。回傳 (存放位置清單, 幾個去照片, 幾個去檔案)。"""
+    placed, n_photo, n_file = [], 0, 0
+    max_len = int(cfg.get("max_title_length", 60))
+    for f in files:
+        f = Path(f)
+        stem = media.clean_name(f.stem, max_len + 30)
+        if not stem.lower().startswith(site.key + "_"):
+            stem = f"{site.key}_{stem}"
+        name = stem + f.suffix.lower()
+        if cfg.get("save_to") == "photos" and media.photo_ok(f):
+            dest_dir = paths.inbox()
+            n_photo += 1
+            if cfg.get("keep_copy"):
+                copy_dir = paths.downloads() / site.key
+                copy_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(str(f), str(media.unique_path(copy_dir, name)))
+        else:
+            dest_dir = paths.downloads() / site.key
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            n_file += 1
+        target = media.unique_path(dest_dir, name)
+        shutil.move(str(f), str(target))
+        placed.append(str(target))
+    return placed, n_photo, n_file
+
+
+def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None):
+    """下載一個網址。不會丟例外：結果都放在 Result 裡。"""
+    site = sites.detect(url)
+    res = Result(url=url, site=site.key)
+    is_online = is_online or network.online
+    if not is_online():
+        queue.add(url)
+        res.status = "queued"
+        res.message = "目前沒有網路：已記下來，下次有網路時會自動下載"
+        return res
+
+    engines = engines if engines is not None else load_engines()
+    workdir = paths.tmp_dir() / uuid.uuid4().hex[:10]
+    workdir.mkdir(parents=True, exist_ok=True)
+    cookie = cookie_file_for(site, cfg)
+    errors, need_login = [], False
+    try:
+        for name in site.engines:
+            engine = engines.get(name)
+            if engine is None:
+                continue
+            ok, why = engine.available()
+            if not ok:
+                errors.append(f"{name}：{why}")
+                continue
+            job = Job(url=url, site=site, workdir=workdir, cfg=cfg, cookiefile=cookie, log=log,
+                      run_command=run_command)
+            log(f"  用 {name} 下載…")
+            try:
+                downloads = engine.download(job)
+            except Unsupported as e:
+                errors.append(f"{name}：{e}")
+                continue
+            except NeedLogin as e:
+                need_login = True
+                errors.append(f"{name}：需要登入（{e}）")
+                continue
+            except EngineError as e:
+                errors.append(f"{name}：{e}")
+                continue
+            except Exception as e:                       # 引擎本身的 bug：換下一個，訊息留著
+                errors.append(f"{name}：程式錯誤 {type(e).__name__}: {e}")
+                continue
+            files = [d.path for d in downloads if Path(d.path).is_file()]
+            if not files:
+                errors.append(f"{name}：沒有檔案")
+                continue
+            res.files, res.to_photos, res.to_files = place(files, site, cfg)
+            res.engine = name
+            res.status = "ok"
+            res.notes = list(job.notes)
+            res.message = _ok_message(res)
+            return res
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+    detail = "\n    ".join(errors) if errors else "沒有可以用的下載方式"
+    if need_login:
+        res.status = "need_login"
+        hint = site.login_hint or f"把 cookies 存成 Magpie/cookies/{site.key}.txt"
+        res.message = f"需要登入才抓得到。{hint}\n    {detail}"
+    elif looks_like_network_error(detail):
+        queue.add(url, error=detail[:200])
+        res.status = "queued"
+        res.message = f"網路不穩，下載失敗：已記下來，之後自動重試\n    {detail}"
+    else:
+        res.message = f"下載失敗\n    {detail}"
+        if site.login_hint and not cookie:
+            res.message += f"\n  提示：{site.login_hint}"
+    return res
+
+
+def _ok_message(res):
+    parts = []
+    if res.to_photos:
+        parts.append(f"{res.to_photos} 個要存進照片")
+    if res.to_files:
+        parts.append(f"{res.to_files} 個存到檔案 app（Magpie/downloads/{res.site}）")
+    return "完成：" + "、".join(parts)
+
+
+def write_last_run(results, path=None):
+    data = {
+        "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "version": __version__,
+        "inbox": len([p for p in paths.inbox().iterdir() if media.is_media(p)]),
+        "results": [r.as_dict() for r in results],
+    }
+    jsonfile.write(path or paths.last_run_file(), data)
+    return data
+
+
+def finish_inbox(cfg=None):
+    """照片已經存好之後清空待存區（捷徑裡是用 a-Shell 的 rm 做同樣的事；這個給手動 / 電腦用）。回傳刪了幾個。"""
+    n = 0
+    for p in sorted(paths.inbox().iterdir()):
+        if p.is_file():
+            p.unlink()
+            n += 1
+    return n
