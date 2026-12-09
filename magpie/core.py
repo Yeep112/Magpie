@@ -39,6 +39,23 @@ def looks_like_network_error(text):
     return any(w in low for w in _NET_WORDS)
 
 
+def expand_short_url(url, opener=None, timeout=15):
+    """pin.it/xxxx 這種短網址 → 轉址後的完整網址；失敗就回傳原本的網址（引擎多半也看得懂短網址）。"""
+    if not sites.is_short(url):
+        return url
+    import urllib.request
+    try:
+        if opener is None:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                final = r.geturl()
+        else:
+            final = opener(url)
+    except Exception:
+        return url
+    return final if final and final.startswith(("http://", "https://")) and final != url else url
+
+
 def place(files, site, cfg):
     """下載好的檔案 → 照片待存區（inbox）或 downloads/<網站>/。回傳 (存放位置清單, 幾個去照片, 幾個去檔案)。"""
     placed, n_photo, n_file = [], 0, 0
@@ -66,7 +83,7 @@ def place(files, site, cfg):
     return placed, n_photo, n_file
 
 
-def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None):
+def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None, expand=None):
     """下載一個網址。不會丟例外：結果都放在 Result 裡。"""
     site = sites.detect(url)
     res = Result(url=url, site=site.key)
@@ -77,6 +94,11 @@ def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None):
         res.message = "目前沒有網路：已記下來，下次有網路時會自動下載"
         return res
 
+    full = expand_short_url(url, opener=expand)
+    if full != url:
+        log(f"  展開短網址 → {full}")
+        site = sites.detect(full) if sites.detect(full).key != "other" else site
+        res.site = site.key
     engines = engines if engines is not None else load_engines()
     workdir = paths.tmp_dir() / uuid.uuid4().hex[:10]
     workdir.mkdir(parents=True, exist_ok=True)
@@ -91,7 +113,7 @@ def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None):
             if not ok:
                 errors.append(f"{name}：{why}")
                 continue
-            job = Job(url=url, site=site, workdir=workdir, cfg=cfg, cookiefile=cookie, log=log,
+            job = Job(url=full, site=site, workdir=workdir, cfg=cfg, cookiefile=cookie, log=log,
                       run_command=run_command)
             log(f"  用 {name} 下載…")
             try:

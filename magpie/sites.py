@@ -83,6 +83,14 @@ def detect(url):
     return OTHER
 
 
+# 分享出來的短網址：先展開成完整網址再交給下載引擎（Pinterest app 分享的是 pin.it/xxxx）
+SHORT_HOSTS = ("pin.it",)
+
+
+def is_short(url):
+    return host_of(url) in SHORT_HOSTS
+
+
 def by_key(key):
     for site in SITES:
         if site.key == key:

@@ -11,6 +11,7 @@ aiodownloader.io，伺服器回傳指令，捷徑照做（打開任意網址、�
 **做了什麼**
 - 架構：iPhone 捷徑 + a-Shell 的 Python；下載引擎 yt-dlp、gallery-dl（免費、開源），加上只用內建函式庫的網頁預覽備案（ogmeta）。
 - 網站：YouTube、Instagram、Facebook、Threads、Weverse、Pinterest、X、TikTok，每個網站依序試多個引擎（`magpie/sites.py`）。
+- Pinterest app 分享的是「Found a gif… https://pin.it/xxxx」：先從文字找出網址，pin.it 短網址先展開成完整網址再下載（`core.expand_short_url`）；展開失敗就用原網址（gallery-dl 也認得 pin.it）。
 - 照片 app 吃得下的格式放 `Magpie/inbox` 給捷徑存進照片；其他放 `Magpie/downloads/<網站>`。
 - iPhone 上 yt-dlp 叫不到 ffmpeg：分開下載的影像 + 聲音自己用 ffmpeg 合成，失敗改抓單一檔（`engines/ytdlp.py`）。
 - 離線佇列：沒網路先記下來，有網路時下載任何東西都順便補抓；失敗 5 次停止自動重試（`magpie/queue.py`）。

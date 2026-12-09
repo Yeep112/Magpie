@@ -35,7 +35,7 @@
 | YouTube | ✓ | 影片、Shorts；`audio_only=true` 可以只抓聲音 |
 | Instagram | ✓ | 貼文、圖集、Reels；**多半要登入**（放 cookies，見下面） |
 | Facebook | ✓ | 公開的影片、Reels；私人 / 社團要 cookies |
-| Pinterest | ✓ | 圖片、GIF 原檔、影片 |
+| Pinterest | ✓ | 圖片、GIF 原檔、影片；Pinterest app 和網頁都可以（app 分享的 pin.it 短網址會自動展開） |
 | X（Twitter） | ✓ | 有些貼文要 cookies |
 | TikTok | ✓ | |
 | Weverse | △ | **幾乎都要登入**（放 cookies） |

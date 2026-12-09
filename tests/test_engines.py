@@ -123,6 +123,8 @@ class GallerydlTest(TempHome):
         self.assertEqual(gconfig.get(("extractor",), "cookies"), str(job.cookiefile))
         for url in ("https://www.instagram.com/p/CfL2b3aJ5aE/",
                     "https://www.pinterest.com/pin/858146903966145189/",
+                    "https://www.pinterest.com/pin/858146903966145189/sent/?invite_code=abc",
+                    "https://pin.it/3xYz9Ab",                     # Pinterest app 分享的短網址（展開失敗時的備案）
                     "https://x.com/user/status/1234567890123456789"):
             self.assertIsNotNone(extractor.find(url), url)
 

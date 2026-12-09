@@ -125,6 +125,27 @@ class CoreTest(TempHome):
         self.grab("https://youtu.be/x", {"ytdlp": FakeEngine("ytdlp", files=["a.mp4"])})
         self.assertEqual(list(paths.tmp_dir().iterdir()), [])
 
+    def test_pinterest_app_short_link_is_expanded(self):
+        seen = {}
+
+        class Spy(FakeEngine):
+            def download(self, job):
+                seen["url"] = job.url
+                return super().download(job)
+        full = "https://www.pinterest.com/pin/858146903966145189/sent/?invite_code=x"
+        res = core.grab("https://pin.it/3xYz9Ab", config.load(), engines={"gallerydl": Spy("gallerydl", files=["a.gif"])},
+                        is_online=online, log=lambda *_: None, expand=lambda u: full)
+        self.assertTrue(res.ok)
+        self.assertEqual(seen["url"], full)
+        self.assertEqual(res.site, "pinterest")
+        self.assertEqual(res.to_photos, 1)              # GIF 直接存進照片
+
+    def test_short_link_expand_failure_keeps_original(self):
+        def boom(u):
+            raise OSError("offline")
+        self.assertEqual(core.expand_short_url("https://pin.it/abc", opener=boom), "https://pin.it/abc")
+        self.assertEqual(core.expand_short_url("https://youtu.be/abc", opener=boom), "https://youtu.be/abc")
+
     def test_finish_inbox(self):
         (paths.inbox() / "a.jpg").write_bytes(b"x")
         self.assertEqual(core.finish_inbox(), 1)
