@@ -34,5 +34,5 @@ iPhone 用的社群媒體下載器：在分享選單按「Magpie」→ a-Shell �
 
 ## 發佈流程
 
-Claude 推到 `pending` → 雲端測試（`.github/workflows/test.yml`，Windows、Mac、Linux、Python 3.9）→
+Claude 推到 `pending` → 雲端測試（`.github/workflows/test.yml`，Windows、Mac、Linux、Windows Python 3.9）→
 使用者在電腦雙擊 `D:\Magpie\收更新.bat`（再測一次）→ 發佈到 main → 手機上的 Magpie 每天自動更新到 main。詳見 `發佈與更新.md`。

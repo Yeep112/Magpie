@@ -27,8 +27,8 @@ jobs:
           - os: ubuntu-latest
             label: Linux
             python: "3.12"
-          - os: ubuntu-latest         # 舊版 Python 也要能跑
-            label: Linux Python 3.9
+          - os: windows-latest        # 舊版 Python 也要能跑（新的 Ubuntu 已經沒有 3.9）
+            label: Windows Python 3.9
             python: "3.9"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -48,14 +48,14 @@ jobs:
         if: matrix.label == 'Linux' && github.ref == 'refs/heads/pending'
         shell: bash
         run: |
-          if git rev-parse --verify -q origin/main >/dev/null; then
+          if git cat-file -e origin/main:magpie/__init__.py 2>/dev/null; then
             new=$(python -c "import magpie; print(magpie.__version__)")
             old=$(git show origin/main:magpie/__init__.py | sed -n 's/^__version__ = "\(.*\)"/\1/p')
             echo "main = v$old，pending = v$new"
             python -c "import sys; p=lambda v: tuple(int(x) for x in v.split('.')); sys.exit(0 if p('$new') > p('$old') else 1)" \
               || { echo "::error::pending 的版本 v$new 沒有比 main 的 v$old 新"; exit 1; }
           else
-            echo "main 還不存在（第一版），略過"
+            echo "main 上還沒有發佈過的版本（第一版），略過"
           fi
 
       - name: 安裝下載引擎（和手機上一樣：最新版 yt-dlp、gallery-dl）

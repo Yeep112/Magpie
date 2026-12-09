@@ -20,7 +20,7 @@ aiodownloader.io，伺服器回傳指令，捷徑照做（打開任意網址、�
 - 手機自動更新：每天檢查一次 GitHub main（`magpie/updater.py`）；開發資料夾（有 .git）不自我更新。
 - 電腦的收更新：`收更新.bat` → `tools/receive.py`（抓 pending → 確認雲端測試 → 本機測試 → 推 main → 清掉 pending）。
 - 免責聲明：`magpie/legal.py`、`DISCLAIMER.md`、README（使用者要求：版權問題與開發者無關）。
-- 測試：77 個 unittest（含用假的 GitHub 走一次收更新）；雲端 Windows、Mac、Linux、Linux Python 3.9。
+- 測試：77 個 unittest（含用假的 GitHub 走一次收更新）；雲端 Windows、Mac、Linux、Windows Python 3.9（新的 Ubuntu 26.04 已經裝不到 3.9）。
 
 **還沒做完 / 要在真的 iPhone 上確認的**
 - 還沒在真的 iPhone 上跑過：a-Shell 的 Execute Command（in App / in Extension）選項名稱、`open shortcuts://` 回捷徑、
