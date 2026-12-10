@@ -64,6 +64,25 @@ jobs:
       - name: 全部測試
         run: python -m unittest discover -s tests -t . -v
 
+      - name: 電腦版視窗自我檢查（排版、125% 縮放、假的下載一次）
+        shell: bash
+        run: |
+          python -m pip install pillow
+          mkdir -p shots
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a -s "-screen 0 1600x1000x24" python run.py gui --selftest
+          else
+            python run.py gui --selftest --screenshot="shots/${{ matrix.label }}.png"
+          fi
+
+      - name: 上傳截圖
+        if: always() && runner.os != 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-${{ matrix.label }}
+          path: shots/
+          if-no-files-found: ignore
+
       - name: 命令列能跑
         shell: bash
         run: |

@@ -31,7 +31,17 @@
 | `magpie/paths.py` | 資料夾位置、`is_ios()` |
 | `magpie/media.py` | 檔案類型、檔名整理 |
 | `magpie/legal.py` | 免責聲明文字 |
+| `magpie/gui.py` | 電腦版視窗（tkinter）、背景下載 Worker、雲端用的 `selftest`（排版、125% 縮放、截圖） |
+| `magpie/desktop.py` | 電腦版啟動：裝下載引擎、建立桌面 / 開始選單圖示（PowerShell）、用 pythonw 開視窗 |
+| `Magpie.bat` / `Magpie.command` | 電腦版的啟動檔（呼叫 `run.py launch`） |
+| `assets/` | 圖示（magpie.ico、magpie.png；自己畫的原創圖） |
 | `tools/receive.py` | 電腦上的收更新（`收更新.bat` 呼叫） |
+
+## 電腦版
+
+- `Magpie.bat` → `run.py launch` → 沒裝 yt-dlp / gallery-dl 就 pip 安裝 → 沒有圖示就建立（桌面、開始選單，目標是 pythonw.exe + `run.py gui`）→ 用 pythonw 開視窗（沒有黑色命令列視窗）。
+- 電腦上沒有「照片待存區」：`core.place` 只有在 iPhone 才放 inbox，電腦一律放 downloads/<網站>。
+- 電腦的 D:\Magpie 是 git 資料夾：程式靠 收更新.bat 更新，不會自我更新。
 
 ## 加功能的地方
 

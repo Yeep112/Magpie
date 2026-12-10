@@ -60,13 +60,15 @@ def place(files, site, cfg):
     """下載好的檔案 → 照片待存區（inbox）或 downloads/<網站>/。回傳 (存放位置清單, 幾個去照片, 幾個去檔案)。"""
     placed, n_photo, n_file = [], 0, 0
     max_len = int(cfg.get("max_title_length", 60))
+    # 「照片 app」只有 iPhone 有；電腦上一律放 downloads/<網站>
+    use_inbox = cfg.get("save_to") == "photos" and paths.is_ios()
     for f in files:
         f = Path(f)
         stem = media.clean_name(f.stem, max_len + 30)
         if not stem.lower().startswith(site.key + "_"):
             stem = f"{site.key}_{stem}"
         name = stem + f.suffix.lower()
-        if cfg.get("save_to") == "photos" and media.photo_ok(f):
+        if use_inbox and media.photo_ok(f):
             dest_dir = paths.inbox()
             n_photo += 1
             if cfg.get("keep_copy"):
@@ -165,7 +167,8 @@ def _ok_message(res):
     if res.to_photos:
         parts.append(f"{res.to_photos} 個要存進照片")
     if res.to_files:
-        parts.append(f"{res.to_files} 個存到檔案 app（Magpie/downloads/{res.site}）")
+        where = f"檔案 app（Magpie/downloads/{res.site}）" if paths.is_ios() else str(paths.downloads() / res.site)
+        parts.append(f"{res.to_files} 個存到 {where}")
     return "完成：" + "、".join(parts)
 
 

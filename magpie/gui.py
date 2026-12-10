@@ -1,0 +1,429 @@
+"""電腦版視窗：貼上網址 → 下載到 文件\\Magpie\\downloads。
+
+下載在背景執行（Worker），視窗不會卡住；可以連續貼好幾個網址排隊。
+沒網路時一樣會把連結記進離線佇列，有網路時按「補下載」或下載任何東西都會順便補抓。
+"""
+import os
+import queue as _queue
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+from . import __version__, cli, config, desktop, paths, queue as linkqueue, sites, updater
+from .legal import DISCLAIMER
+
+QUALITY = (("最高畫質", "best"), ("1080p", "1080"), ("720p", "720"), ("480p", "480"))
+
+
+def open_folder(path):
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    if sys.platform.startswith("win"):
+        os.startfile(str(path))                     # noqa: S606（打開檔案總管）
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", str(path)])
+    else:
+        subprocess.Popen(["xdg-open", str(path)])
+
+
+class Worker:
+    """背景下載。一次做一件事，訊息丟進 messages 給畫面顯示；不碰 tkinter，可以單獨測試。"""
+
+    def __init__(self, engines=None, is_online=None):
+        self.jobs = _queue.Queue()
+        self.messages = _queue.Queue()
+        self.engines = engines
+        self.is_online = is_online
+        self.pending = 0
+        self._lock = threading.Lock()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    @property
+    def busy(self):
+        return self.pending > 0
+
+    def submit(self, kind, payload=None, cfg=None):
+        with self._lock:
+            self.pending += 1
+        self.jobs.put((kind, payload, cfg))
+
+    def say(self, msg):
+        self.messages.put(("log", str(msg)))
+
+    def _loop(self):
+        while True:
+            kind, payload, cfg = self.jobs.get()
+            self.messages.put(("start", kind))
+            code = 1
+            try:
+                if kind == "grab":
+                    code = cli.cmd_grab([payload], is_online=self.is_online, engines=self.engines,
+                                        out=self.say, cfg=cfg)
+                elif kind == "queue":
+                    urls = linkqueue.due()
+                    if urls:
+                        code = cli.cmd_grab(urls, is_online=self.is_online, engines=self.engines,
+                                            out=self.say, cfg=cfg)
+                    else:
+                        self.say("離線佇列是空的")
+                        code = 0
+                elif kind == "engines":
+                    ok = updater.upgrade_engines(log=self.say)
+                    self.say("✓ 下載引擎已經是最新版" if ok else "✗ 下載引擎更新失敗（有網路嗎？）")
+                    code = 0 if ok else 1
+            except Exception as e:                      # 不讓背景執行緒死掉
+                self.say(f"✗ 程式錯誤：{type(e).__name__}: {e}")
+            finally:
+                with self._lock:
+                    self.pending -= 1
+                self.messages.put(("done", code))
+
+    def wait(self, timeout=30.0):
+        end = time.time() + timeout
+        while self.busy and time.time() < end:
+            time.sleep(0.05)
+        return not self.busy
+
+
+class App:
+    def __init__(self, root, worker=None):
+        import tkinter as tk
+        from tkinter import font as tkfont
+        from tkinter import ttk
+        self.tk, self.ttk = tk, ttk
+        self.root = root
+        self.worker = worker or Worker()
+        self.cfg = config.load()
+        self._last_clip = ""
+        self._icon = None
+
+        root.title(f"Magpie v{__version__}")
+        root.geometry("980x640")
+        root.minsize(720, 480)
+        self._set_icon()
+
+        families = set(tkfont.families())
+        for name in ("Microsoft JhengHei UI", "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC"):
+            if name in families:
+                for fname in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont"):
+                    tkfont.nametofont(fname).configure(family=name)
+                break
+        tkfont.nametofont("TkDefaultFont").configure(size=10)
+        base = tkfont.nametofont("TkDefaultFont").actual("family")
+        self.family = base
+        style = ttk.Style(root)
+        style.configure("Title.TLabel", font=(base, 18, "bold"))
+        style.configure("Sub.TLabel", foreground="#555555")
+        style.configure("Big.TButton", font=(base, 11, "bold"), padding=(16, 6))
+
+        root.columnconfigure(0, weight=1)
+        root.rowconfigure(3, weight=1)
+        self._build_header()
+        self._build_url_row()
+        self._build_options()
+        self._build_log()
+        self._build_bottom()
+
+        self.log(f"Magpie v{__version__}：貼上網址按「下載」，檔案會存到 {paths.downloads()}", "info")
+        missing = desktop.engines_missing()
+        if missing:
+            self.log(f"⚠ 還沒安裝 {'、'.join(missing)}：按下面的「更新下載引擎」安裝（需要網路）", "err")
+        self._refresh_queue()
+        root.after(150, self._poll)
+        root.after(400, self.autofill_clipboard)
+        root.bind("<FocusIn>", lambda e: self.autofill_clipboard())
+
+    # ---- 畫面 ----
+    def _set_icon(self):
+        tk = self.tk
+        try:
+            if sys.platform.startswith("win") and desktop.ICON_ICO.exists():
+                self.root.iconbitmap(default=str(desktop.ICON_ICO))
+            if desktop.ICON_PNG.exists():
+                self._icon = tk.PhotoImage(file=str(desktop.ICON_PNG))
+                self.root.iconphoto(True, self._icon)
+        except tk.TclError:
+            pass
+
+    def _build_header(self):
+        ttk = self.ttk
+        f = ttk.Frame(self.root, padding=(16, 12, 16, 4))
+        f.grid(row=0, column=0, sticky="ew")
+        self.logo = None
+        if self._icon is not None:
+            self.logo = self._icon.subsample(4)
+            ttk.Label(f, image=self.logo).grid(row=0, column=0, rowspan=2, padx=(0, 12))
+        ttk.Label(f, text="Magpie", style="Title.TLabel").grid(row=0, column=1, sticky="w")
+        ttk.Label(f, text="貼上網址，下載 Instagram、Facebook、Threads、Weverse、YouTube、Pinterest 的照片和影片",
+                  style="Sub.TLabel", wraplength=760).grid(row=1, column=1, sticky="w")
+
+    def _build_url_row(self):
+        tk, ttk = self.tk, self.ttk
+        f = ttk.Frame(self.root, padding=(16, 8))
+        f.grid(row=1, column=0, sticky="ew")
+        f.columnconfigure(0, weight=1)
+        self.url_var = tk.StringVar()
+        self.url_entry = ttk.Entry(f, textvariable=self.url_var, font=(self.family, 12))
+        self.url_entry.grid(row=0, column=0, sticky="ew", ipady=4)
+        self.url_entry.bind("<Return>", lambda e: self.download())
+        self.paste_btn = ttk.Button(f, text="貼上", command=self.paste)
+        self.paste_btn.grid(row=0, column=1, padx=(8, 0))
+        self.download_btn = ttk.Button(f, text="下載", style="Big.TButton", command=self.download)
+        self.download_btn.grid(row=0, column=2, padx=(8, 0))
+
+    def _build_options(self):
+        tk, ttk = self.tk, self.ttk
+        f = ttk.Frame(self.root, padding=(16, 0, 16, 8))
+        f.grid(row=2, column=0, sticky="ew")
+        f.columnconfigure(5, weight=1)
+        ttk.Label(f, text="畫質").grid(row=0, column=0, padx=(0, 6))
+        labels = [q[0] for q in QUALITY]
+        current = next((q[0] for q in QUALITY if q[1] == self.cfg.get("quality")), labels[0])
+        self.quality_var = tk.StringVar(value=current)
+        self.quality_box = ttk.Combobox(f, textvariable=self.quality_var, values=labels, state="readonly", width=10)
+        self.quality_box.grid(row=0, column=1)
+        self.quality_box.bind("<<ComboboxSelected>>", lambda e: self._save_options())
+        self.audio_var = tk.BooleanVar(value=bool(self.cfg.get("audio_only")))
+        self.audio_chk = ttk.Checkbutton(f, text="只要聲音", variable=self.audio_var, command=self._save_options)
+        self.audio_chk.grid(row=0, column=2, padx=(16, 0))
+        self.folder_btn = ttk.Button(f, text="開啟下載資料夾", command=lambda: open_folder(paths.downloads()))
+        self.folder_btn.grid(row=0, column=6, sticky="e")
+
+    def _build_log(self):
+        tk, ttk = self.tk, self.ttk
+        f = ttk.Frame(self.root, padding=(16, 0))
+        f.grid(row=3, column=0, sticky="nsew")
+        f.columnconfigure(0, weight=1)
+        f.rowconfigure(0, weight=1)
+        self.text = tk.Text(f, wrap="word", height=10, relief="solid", borderwidth=1, padx=8, pady=6,
+                            font=(self.family, 10), state="disabled")
+        self.text.grid(row=0, column=0, sticky="nsew")
+        self.scroll = ttk.Scrollbar(f, orient="vertical", command=self.text.yview)
+        self.scroll.grid(row=0, column=1, sticky="ns")
+        self.text.configure(yscrollcommand=self.scroll.set)
+        self.text.tag_configure("ok", foreground="#1b7f3b")
+        self.text.tag_configure("err", foreground="#b3261e")
+        self.text.tag_configure("info", foreground="#3a5a8c")
+        self.text.tag_configure("head", font=(self.family, 10, "bold"))
+
+    def _build_bottom(self):
+        ttk = self.ttk
+        f = ttk.Frame(self.root, padding=(16, 8, 16, 12))
+        f.grid(row=4, column=0, sticky="ew")
+        f.columnconfigure(4, weight=1)
+        self.queue_btn = ttk.Button(f, text="補下載離線連結", command=self.run_queue)
+        self.queue_btn.grid(row=0, column=0)
+        self.engines_btn = ttk.Button(f, text="更新下載引擎", command=self.update_engines)
+        self.engines_btn.grid(row=0, column=1, padx=(8, 0))
+        self.cookies_btn = ttk.Button(f, text="登入用 cookies 資料夾", command=lambda: open_folder(paths.cookies_dir()))
+        self.cookies_btn.grid(row=0, column=2, padx=(8, 0))
+        self.legal_btn = ttk.Button(f, text="免責聲明", command=self.show_disclaimer)
+        self.legal_btn.grid(row=0, column=3, padx=(8, 0))
+        self.status = ttk.Label(f, text="待命中", style="Sub.TLabel", anchor="e")
+        self.status.grid(row=0, column=4, sticky="e")
+
+    # ---- 動作 ----
+    def log(self, msg, tag=None):
+        if tag is None:
+            s = str(msg).lstrip()
+            tag = "ok" if s.startswith("✓") else "err" if s.startswith(("✗", "🔒", "⚠")) else \
+                "info" if s.startswith(("◷", "→", "⇪", "·")) else "head" if s.startswith("[") else None
+        self.text.configure(state="normal")
+        self.text.insert("end", str(msg) + "\n", (tag,) if tag else ())
+        self.text.configure(state="disabled")
+        self.text.see("end")
+
+    def _save_options(self):
+        q = dict(QUALITY).get(self.quality_var.get(), "best")
+        self.cfg = config.set_values(config.load(), [f"quality={q}", f"audio_only={self.audio_var.get()}"])
+        config.save(self.cfg)
+
+    def paste(self):
+        try:
+            text = self.root.clipboard_get()
+        except self.tk.TclError:
+            text = ""
+        urls = sites.extract_urls(text)
+        if urls:
+            self.url_var.set(" ".join(urls))
+            self.url_entry.icursor("end")
+        else:
+            self.log("剪貼簿裡沒有網址", "err")
+
+    def autofill_clipboard(self):
+        """視窗一出現、或切回視窗時：剪貼簿有新的網址、輸入框又是空的，就自動填好。"""
+        if self.url_var.get().strip():
+            return
+        try:
+            text = self.root.clipboard_get()
+        except self.tk.TclError:
+            return
+        urls = sites.extract_urls(text)
+        if urls and urls[0] != self._last_clip:
+            self._last_clip = urls[0]
+            self.url_var.set(" ".join(urls))
+
+    def download(self):
+        text = self.url_var.get().strip()
+        urls = sites.extract_urls(text)
+        if not urls:
+            self.log("沒有找到網址：把 Instagram、YouTube…的網址貼到上面再按下載", "err")
+            return
+        self._last_clip = urls[0]
+        self.url_var.set("")
+        self.worker.submit("grab", " ".join(urls), cfg=config.load())
+        self._refresh_status()
+
+    def run_queue(self):
+        self.worker.submit("queue", cfg=config.load())
+        self._refresh_status()
+
+    def update_engines(self):
+        self.log("更新下載引擎（yt-dlp、gallery-dl）…", "info")
+        self.worker.submit("engines")
+        self._refresh_status()
+
+    def show_disclaimer(self):
+        from tkinter import messagebox
+        messagebox.showinfo("免責聲明", DISCLAIMER, parent=self.root)
+
+    def _refresh_queue(self):
+        n = len(linkqueue.load())
+        self.queue_btn.configure(text=f"補下載離線連結（{n}）" if n else "補下載離線連結")
+
+    def _refresh_status(self):
+        n = self.worker.pending
+        self.status.configure(text=f"下載中…（還有 {n} 件）" if n else "待命中")
+
+    def _poll(self):
+        try:
+            while True:
+                kind, data = self.worker.messages.get_nowait()
+                if kind == "log":
+                    self.log(data)
+                elif kind == "done":
+                    self._refresh_queue()
+                    self.log("")
+                self._refresh_status()
+        except _queue.Empty:
+            pass
+        self.root.after(150, self._poll)
+
+    # ---- 自我檢查（雲端測試用）----
+    def layout_problems(self):
+        """重要的元件有沒有被切掉（超出視窗）或沒顯示。回傳有問題的元件名稱。"""
+        self.root.update_idletasks()
+        rx, ry = self.root.winfo_rootx(), self.root.winfo_rooty()
+        rw, rh = self.root.winfo_width(), self.root.winfo_height()
+        names = ("url_entry", "paste_btn", "download_btn", "quality_box", "audio_chk", "folder_btn",
+                 "text", "scroll", "queue_btn", "engines_btn", "cookies_btn", "legal_btn", "status")
+        bad = []
+        for name in names:
+            w = getattr(self, name)
+            x, y = w.winfo_rootx() - rx, w.winfo_rooty() - ry
+            if not w.winfo_ismapped() or w.winfo_width() < 2 or x < 0 or y < 0 \
+                    or x + w.winfo_width() > rw + 1 or y + w.winfo_height() > rh + 1:
+                bad.append(name)
+        return bad
+
+
+def main():
+    import tkinter as tk
+    if sys.platform.startswith("win"):
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Yeep112.Magpie")  # 工作列用自己的圖示
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)                                   # 高解析度螢幕字不糊
+        except Exception:
+            pass
+    root = tk.Tk()
+    App(root)
+    root.mainloop()
+    return 0
+
+
+class _SelfTestEngine:
+    NAME = "ytdlp"
+
+    @staticmethod
+    def available():
+        return True, "selftest"
+
+    @staticmethod
+    def download(job):
+        from .engines import Download
+        p = Path(job.workdir) / "selftest clip [abc].mp4"
+        p.write_bytes(b"selftest")
+        return [Download(path=p, title="selftest")]
+
+
+def selftest(screenshot=None, out=print):
+    """雲端測試用：開視窗 → 兩種大小、125% 縮放都檢查排版 → 用假的引擎下載一次 → 截圖 → 關閉、清掉暫存資料。"""
+    import shutil
+    import tempfile
+    import tkinter as tk
+    tmp = tempfile.mkdtemp(prefix="magpie_gui_")
+    old_home = os.environ.get("MAGPIE_HOME")
+    os.environ["MAGPIE_HOME"] = tmp
+    problems = []
+    root = None
+    try:
+        root = tk.Tk()
+        engines = {"ytdlp": _SelfTestEngine, "gallerydl": _SelfTestEngine, "ogmeta": _SelfTestEngine}
+        app = App(root, Worker(engines=engines, is_online=lambda: True))
+        for scale in (None, 1.25):
+            if scale:
+                root.tk.call("tk", "scaling", scale * 96 / 72)
+            for size in ("980x640", "720x480"):
+                root.geometry(size)
+                root.update()
+                time.sleep(0.2)
+                root.update()
+                bad = app.layout_problems()
+                if bad:
+                    problems.append(f"{size}{' ×' + str(scale) if scale else ''} 被切掉：{', '.join(bad)}")
+        from unittest import mock
+        with mock.patch("magpie.updater.maybe_auto_update", return_value=None):
+            app.url_var.set("看看這個 https://youtu.be/selftest")
+            app.download()
+            app.worker.wait(20)
+        for _ in range(5):
+            root.update()
+            time.sleep(0.1)
+        log = app.text.get("1.0", "end")
+        if "✓" not in log:
+            problems.append("下載沒有成功：\n" + log[-800:])
+        if not list((paths.downloads() / "youtube").glob("*.mp4")):
+            problems.append("檔案沒有存到 downloads/youtube")
+        if screenshot:
+            root.tk.call("tk", "scaling", 96 / 72)
+            root.geometry("980x640+40+40")
+            root.lift()
+            root.update()
+            time.sleep(0.8)
+            root.update()
+            try:
+                from PIL import ImageGrab
+                x, y = root.winfo_rootx(), root.winfo_rooty()
+                Path(screenshot).parent.mkdir(parents=True, exist_ok=True)
+                ImageGrab.grab(bbox=(x, y, x + root.winfo_width(), y + root.winfo_height())).save(screenshot)
+                out(f"截圖：{screenshot}")
+            except Exception as e:
+                out(f"（沒有截圖：{e}）")
+    finally:
+        if root is not None:
+            root.destroy()
+        if old_home is None:
+            os.environ.pop("MAGPIE_HOME", None)
+        else:
+            os.environ["MAGPIE_HOME"] = old_home
+        shutil.rmtree(tmp, ignore_errors=True)
+    if problems:
+        for p in problems:
+            out(f"✗ {p}")
+        return 1
+    out("✓ 視窗自我檢查通過")
+    return 0

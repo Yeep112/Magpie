@@ -6,7 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import time
+
 ROOT = Path(__file__).resolve().parent.parent
+STARTED = time.time()                      # 測試開始的時間：最後檢查這次有沒有留下暫存資料夾
+TEMP_PREFIXES = ("magpie_test_", "magpie_recv_", "magpie_gui_")
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 

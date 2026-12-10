@@ -95,13 +95,16 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 - **「◷ 已記下來」**：當時沒網路或網路不穩，下次有網路時下載任何東西都會順便補抓。
 - **YouTube 畫質比較低**：高畫質需要 ffmpeg 合成，合成失敗時會改抓單一檔版本（YouTube 的單一檔通常只有 360p）。`doctor` 會顯示 ffmpeg 能不能用。
 
-## 在電腦上用
+## 電腦版（Windows / Mac）
 
-```
-pip install yt-dlp gallery-dl
-python run.py <網址>
-```
-檔案會放在 文件 › Magpie。
+1. 用 GitHub Desktop 把 `Yeep112/Magpie` clone 到電腦（例如 `D:\Magpie`）。
+2. **雙擊 `Magpie.bat`**（Mac：`Magpie.command`）。
+   第一次會安裝下載引擎（要網路，約 1 分鐘），並在**桌面和開始選單建立 Magpie 圖示**；之後直接點圖示打開就好。
+3. 複製網址 → 打開 Magpie（剪貼簿裡的網址會自動填好）→ 按 **下載**。
+   檔案存在 **文件 › Magpie › downloads › 網站名稱**，按「開啟下載資料夾」就看得到。
+
+視窗裡還有：畫質選擇、只要聲音、補下載離線連結、更新下載引擎、登入用 cookies 資料夾（電腦上可以直接把匯出的 cookies 存到這裡）。
+圖示不見了：在 `D:\Magpie` 開命令列打 `python run.py desktop` 重新建立。
 
 ## 免責聲明
 

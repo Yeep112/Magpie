@@ -2,7 +2,27 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.1.0（2026-12-10）— 第一版｜狀態：已推 pending
+## v0.2.0（2026-12-10）— 電腦版視窗和桌面圖示｜狀態：已推 pending
+
+**為什麼做**：使用者問「電腦端的軟體怎麼開，要有 icon」。v0.1.0 在電腦上只有命令列。
+
+**做了什麼**
+- `magpie/gui.py`：tkinter 視窗。網址欄（剪貼簿有網址會自動填）、貼上、下載、畫質、只要聲音、開啟下載資料夾、
+  補下載離線連結、更新下載引擎、cookies 資料夾、免責聲明；下載在背景 `Worker` 執行，可以連續排好幾個。
+- `magpie/desktop.py` + `Magpie.bat`（Mac：`Magpie.command`）：第一次打開自動裝 yt-dlp、gallery-dl，用 PowerShell
+  在桌面和開始選單建立有 Magpie 圖示的捷徑（目標 pythonw.exe，不會跳黑色視窗）；圖示被刪掉下次打開會重建。
+  Windows 工作列也顯示 Magpie 圖示（AppUserModelID）、高解析度螢幕不糊（DPI aware）。
+- `assets/magpie.ico`、`assets/magpie.png`：自己畫的原創圖示（喜鵲 + 下載箭頭）。
+- `core.place`：照片待存區只在 iPhone 用；電腦一律存到 downloads/<網站>。`cli.cmd_grab` 可以把訊息送到任何地方（給視窗用）。
+- 使用者新規則「測試完要刪掉暫存資料」：寫進 CLAUDE.md，新增 `tests/test_zz_cleanup.py` 檢查沒有留下暫存資料夾。
+- 雲端測試加上視窗自我檢查（`run.py gui --selftest`）：980×640、720×480、125% 縮放都檢查沒有元件被切掉，
+  用假的引擎下載一次；Windows、Mac 會截圖（Actions 的 artifact），Linux 用 xvfb。
+
+**還沒做完**
+- Mac 的 `Magpie.command` 沒有自訂圖示（要做成 .app 才有）。
+- Claude 這邊的電腦沒有 tkinter，視窗只在雲端測過、看截圖確認。
+
+## v0.1.0（2026-12-10）— 第一版｜狀態：已發佈
 
 **為什麼做**：使用者原本用「AIO Downloader 2」捷徑。看過它的每一步後發現它是「遙控器」設計：把連結送到
 aiodownloader.io，伺服器回傳指令，捷徑照做（打開任意網址、跳訊息後重新開機、交給 a-Shell mini 執行指令…）。

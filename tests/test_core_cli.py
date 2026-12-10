@@ -44,7 +44,17 @@ def offline():
     return False
 
 
-class CoreTest(TempHome):
+class OnPhone(TempHome):
+    """這些測試模擬在 iPhone 上（照片 app 的待存區只有手機有）。"""
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch("magpie.paths.is_ios", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
+
+
+class CoreTest(OnPhone):
     def grab(self, url, engines, cfg=None, is_online=online):
         return core.grab(url, cfg or config.load(), engines=engines, is_online=is_online, log=lambda *_: None)
 
@@ -146,6 +156,13 @@ class CoreTest(TempHome):
         self.assertEqual(core.expand_short_url("https://pin.it/abc", opener=boom), "https://pin.it/abc")
         self.assertEqual(core.expand_short_url("https://youtu.be/abc", opener=boom), "https://youtu.be/abc")
 
+    def test_desktop_never_uses_inbox(self):
+        with mock.patch("magpie.paths.is_ios", return_value=False):
+            res = self.grab("https://youtu.be/x", {"ytdlp": FakeEngine("ytdlp", files=["a.mp4", "b.jpg"])})
+        self.assertEqual((res.to_photos, res.to_files), (0, 2))
+        self.assertEqual(list(paths.inbox().iterdir()), [])
+        self.assertIn(str(paths.downloads()), res.message)
+
     def test_finish_inbox(self):
         (paths.inbox() / "a.jpg").write_bytes(b"x")
         self.assertEqual(core.finish_inbox(), 1)
@@ -159,7 +176,7 @@ class CoreTest(TempHome):
         self.assertEqual(len(list(paths.inbox().iterdir())), 1)
 
 
-class CliTest(TempHome):
+class CliTest(OnPhone):
     def run_cli(self, fn, *a, **kw):
         buf = io.StringIO()
         with redirect_stdout(buf):

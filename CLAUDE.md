@@ -1,6 +1,7 @@
 # Magpie：給 Claude 的專案說明（AI 程式審查也照這份）
 
 iPhone 用的社群媒體下載器：在分享選單按「Magpie」→ a-Shell 裡的 Python 下載 → 捷徑存進照片。
+電腦版（v0.2.0 起）：雙擊 `Magpie.bat` 或桌面圖示，打開 tkinter 視窗，下載到 文件\Magpie\downloads。
 支援 Instagram、Facebook、Threads、Weverse、YouTube、Pinterest、X、TikTok。介面和訊息一律**繁體中文**。
 
 ## 共用的固定規則（所有 Yeep 的軟體都一樣）
@@ -13,6 +14,7 @@ iPhone 用的社群媒體下載器：在分享選單按「Magpie」→ a-Shell �
 - 發佈走 pending 流程：Claude 只推 pending，雲端測試沒通過不算完成。不要直接推 main、不要在 GitHub 按 Merge。
 - 要付費的東西先問使用者，以免費的做法為主。
 - 每個功能都要有離線時的行為（使用者常在外面、網路不穩）：沒網路時記進離線佇列，有網路再補。
+- **測試完一定刪掉暫存資料**：測試只能寫在暫存資料夾（`tempfile`），用完自己刪；不能留在使用者的資料夾或系統暫存區（`tests/test_zz_cleanup.py` 會檢查）。Claude 自己手動測試產生的暫存檔也要清掉。
 
 ## Magpie 自己的規則
 
@@ -22,6 +24,7 @@ iPhone 用的社群媒體下載器：在分享選單按「Magpie」→ a-Shell �
    不向使用者要密碼；需要登入的網站一律用使用者自己匯出的 cookies 檔。
 3. **Python 3.9 起都要能跑**（a-Shell 的 Python 版本會變）；不能用 match、`X | Y` 型別等新語法（測試會檢查）。
 4. **`magpie/` 只能 import 標準函式庫**；yt-dlp、gallery-dl 只能在引擎裡、函式裡 import，沒裝時要給中文提示，不能讓整個程式壞掉。
+   tkinter 只能在 `gui.py` 的函式裡 import（手機的 a-Shell 沒有 tkinter）。電腦版視窗的排版改了要看雲端截圖（Windows、Mac），不能有東西被切掉。
 5. **iPhone 的限制**：a-Shell 的 ffmpeg、pip、open 是內建指令，不是檔案 —— subprocess 和 shutil.which 找不到，要用
    `os.system`（見 `engines.default_runner`、`cli._open_url`、`updater.upgrade_engines`）。
 6. 讀寫文字檔一定要 `encoding="utf-8"`（測試會檢查）。

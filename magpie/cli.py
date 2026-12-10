@@ -8,6 +8,9 @@
   python $APP/run.py update              更新 Magpie 和下載引擎
   python $APP/run.py setup               第一次安裝（install.py 會自動跑）
   python $APP/run.py version
+
+電腦版：雙擊 Magpie.bat（Windows）/ Magpie.command（Mac）；或 python run.py gui
+  python run.py desktop                  重新建立桌面和開始選單的 Magpie 圖示（Windows）
 """
 import argparse
 import os
@@ -37,15 +40,16 @@ def _open_url(url):
     return False
 
 
-def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None):
-    log = log or _out
+def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None, out=None, cfg=None):
+    out = out or _out
+    log = log or out
     is_online = is_online or network.online
-    cfg = config.load()
+    cfg = cfg if cfg is not None else config.load()
     urls = []
     for t in texts:
         urls.extend(u for u in sites.extract_urls(t) if u not in urls)
     if not urls:
-        _out("沒有找到網址。用法：python run.py <網址>（說明：python run.py help）")
+        out("沒有找到網址。用法：python run.py <網址>（說明：python run.py help）")
         return 2
 
     online = is_online()
@@ -53,7 +57,7 @@ def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None):
     if online:
         backlog = [u for u in queue.due() if u not in urls]
         if backlog:
-            _out(f"先補下載離線時記下的 {len(backlog)} 個連結")
+            out(f"先補下載離線時記下的 {len(backlog)} 個連結")
         work = backlog + urls
     else:
         backlog, work = [], urls
@@ -61,27 +65,27 @@ def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None):
     results = []
     for i, url in enumerate(work, 1):
         site = sites.detect(url)
-        _out(f"[{i}/{len(work)}] {site.label}：{url}")
+        out(f"[{i}/{len(work)}] {site.label}：{url}")
         res = core.grab(url, cfg, engines=engines, is_online=lambda: online, log=log)
         if res.ok:
             queue.mark(url, True)                            # 成功：從離線佇列拿掉（如果在裡面）
         elif url in already_queued:
             queue.mark(url, False, res.message[:200])       # 補下載又失敗：記一次，失敗太多次就不再自動重試
         icon = {"ok": "✓", "queued": "◷", "need_login": "🔒"}.get(res.status, "✗")
-        _out(f"  {icon} {res.message}")
+        out(f"  {icon} {res.message}")
         for n in res.notes:
-            _out(f"    · {n}")
+            out(f"    · {n}")
         results.append(res)
 
     core.write_last_run(results)
     if online:
         msg = updater.maybe_auto_update(cfg, is_online)
         if msg:
-            _out(f"⇪ {msg}")
+            out(f"⇪ {msg}")
 
     n_inbox = len([p for p in paths.inbox().iterdir() if media.is_media(p)])
     if n_inbox:
-        _out(f"→ {n_inbox} 個檔案在 Magpie/inbox，等捷徑存進照片")
+        out(f"→ {n_inbox} 個檔案在 Magpie/inbox，等捷徑存進照片")
     if shortcut:
         _open_url("shortcuts://")                    # 回到捷徑，讓它接著把檔案存進照片
     failed = [r for r in results if r.status in ("failed", "need_login") and r.url in urls]
@@ -213,4 +217,21 @@ def main(argv=None):
         return cmd_update(engines_too=not ns.no_engines)
     if cmd == "setup":
         return cmd_setup()
+    if cmd == "gui":
+        try:
+            import tkinter  # noqa: F401
+        except ImportError:
+            _out("✗ 這個 Python 沒有 tkinter（視窗元件）。請用 python.org 或 Anaconda 的 Python。")
+            return 1
+        from . import gui
+        if "--selftest" in unknown:
+            shot = next((u.split("=", 1)[1] for u in unknown if u.startswith("--screenshot=")), None)
+            return gui.selftest(screenshot=shot, out=_out)
+        return gui.main()
+    if cmd == "launch":
+        from . import desktop
+        return desktop.launch(out=_out)
+    if cmd == "desktop":
+        from . import desktop
+        return 0 if desktop.create_shortcuts(out=_out) else 1
     return cmd_grab(args, shortcut=ns.shortcut)
