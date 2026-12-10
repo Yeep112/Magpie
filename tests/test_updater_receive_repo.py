@@ -6,7 +6,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from tests.helpers import ROOT, TempHome
+from tests.helpers import ROOT, TempHome, remove_tree
 
 import magpie
 from magpie import queue, updater
@@ -200,7 +200,7 @@ class ReceiveFlowTest(unittest.TestCase):
         self.git(self.tmp, "clone", "-b", "main", str(self.origin), str(self.user))
 
     def tearDown(self):
-        _shutil.rmtree(self.tmp, ignore_errors=True)
+        remove_tree(self.tmp)
 
     def remote_version(self, ref):
         text = self.git(self.tmp, "--git-dir", str(self.origin), "show", f"{ref}:magpie/__init__.py")

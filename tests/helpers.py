@@ -15,6 +15,22 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
+def remove_tree(path):
+    """刪掉暫存資料夾。Windows 上 git 的檔案是唯讀的，一般的 rmtree 會刪不掉：先改成可寫再刪。"""
+    import stat
+
+    def _retry(func, p, _exc):
+        try:
+            os.chmod(p, stat.S_IWRITE)
+            func(p)
+        except OSError:
+            pass
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_retry)
+    else:
+        shutil.rmtree(path, onerror=_retry)
+
+
 class TempHome(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.mkdtemp(prefix="magpie_test_")
@@ -27,7 +43,7 @@ class TempHome(unittest.TestCase):
             os.environ.pop("MAGPIE_HOME", None)
         else:
             os.environ["MAGPIE_HOME"] = self._old
-        shutil.rmtree(self._tmp, ignore_errors=True)
+        remove_tree(self._tmp)
 
 
 def installed(module):
