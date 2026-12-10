@@ -15,7 +15,7 @@
 
 1. App Store 安裝 **a-Shell**（免費。注意不是 a-Shell mini，mini 沒有 Python），**打開一次**再關掉。
 2. **加入 Magpie 捷徑**：在 iPhone 上打開捷徑的 iCloud 連結 → 按「加入捷徑」（Add Shortcut）。
-   https://www.icloud.com/shortcuts/8051d89f73ff4e248361278b94579428
+   https://www.icloud.com/shortcuts/a1ecb8bb9f4c44c88cee463e7c0e606c
    問你資料夾時，選 **我的 iPhone › a-Shell**（選 a-Shell 本身，右上角「打開」）。
    （這是第 2 版捷徑，會自動安裝 Magpie。加過舊版捷徑的請刪掉、改加這個。）
 3. 在任何 app 按「分享」→「Magpie」。**第一次會自動安裝 Magpie**（要網路，約 1～2 分鐘，會看到 a-Shell 在跑），裝好接著下載。
@@ -131,7 +131,7 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 1. App Store 下載 **a-Shell**（免費；注意**不是 a-Shell mini**），**打開一次**再關掉。
    （Magpie 是在你自己的手機上用 a-Shell 下載的，所以一定要裝；捷徑本身不會下載。）
 2. 在 iPhone 打開捷徑連結 → 按 **加入捷徑**：
-   https://www.icloud.com/shortcuts/8051d89f73ff4e248361278b94579428
+   https://www.icloud.com/shortcuts/a1ecb8bb9f4c44c88cee463e7c0e606c
 3. 問你選資料夾時：點 **瀏覽** → **我的 iPhone** → 點一下 **a-Shell**（不要點進去）→ 右上角 **打開**。
    沒有問資料夾的話，加入後照下面「常見狀況」第一點自己選一次。
 4. 到 YouTube 隨便一支影片按 **分享** → 選 **Magpie**。
