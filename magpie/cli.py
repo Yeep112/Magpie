@@ -5,6 +5,7 @@
   python $APP/run.py queue [run|clear]   看 / 補下載 / 清掉離線時記下的連結
   python $APP/run.py config [名稱=值]    看 / 改設定
   python $APP/run.py history [筆數]      最近下載紀錄
+  python $APP/run.py clean               清掉暫存（下載被中斷留下的）
   python $APP/run.py telegram <token>    下載完傳 Telegram 通知（off = 關掉）
   python $APP/run.py doctor              檢查環境（套件、ffmpeg、網路、cookies）
   python $APP/run.py update              更新 Magpie 和下載引擎
@@ -54,6 +55,7 @@ def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None, out=
         out("沒有找到網址。用法：python run.py <網址>（說明：python run.py help）")
         return 2
 
+    core.cleanup_tmp()                                     # 上次被中斷留下的暫存（超過 1 小時的）
     online = is_online()
     already_queued = {it["url"] for it in queue.load()}
     if online:
@@ -166,6 +168,17 @@ def cmd_doctor(check_network=True):
     return 0
 
 
+def cmd_clean():
+    """清掉所有暫存：下載暫存資料夾、壞掉的設定檔備份。不動下載好的檔案和待存照片（那個用 done）。"""
+    n_tmp = core.cleanup_tmp(max_age=0)
+    n_left = core.cleanup_leftovers()
+    _out(f"清掉暫存：下載暫存 {n_tmp} 個、壞掉的備份檔 {n_left} 個")
+    n_inbox = len([p for p in paths.inbox().iterdir() if media.is_media(p)])
+    if n_inbox:
+        _out(f"（待存照片還有 {n_inbox} 個沒動；確定已經存進照片了，再打 python run.py done 清掉）")
+    return 0
+
+
 def cmd_history(n=20):
     items = history.recent(n)
     if not items:
@@ -268,6 +281,8 @@ def main(argv=None):
         return cmd_doctor(check_network="--offline" not in unknown)
     if cmd == "update":
         return cmd_update(engines_too=not ns.no_engines)
+    if cmd == "clean":
+        return cmd_clean()
     if cmd == "history":
         return cmd_history(int(rest[0]) if rest and rest[0].isdigit() else 20)
     if cmd == "telegram":

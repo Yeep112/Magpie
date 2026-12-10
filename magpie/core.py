@@ -172,6 +172,44 @@ def _ok_message(res):
     return "完成：" + "、".join(parts)
 
 
+def cleanup_tmp(max_age=3600, now=None):
+    """清掉下載用的暫存資料夾（Magpie/tmp）。
+
+    正常下載完就會刪掉自己的暫存資料夾；這裡處理被中斷留下來的（例如 iPhone 把 a-Shell 關掉、電腦當機）。
+    max_age 秒以前的才刪，避免刪到另一個正在下載的；max_age=0 = 全部刪。回傳刪了幾個。
+    """
+    now = time.time() if now is None else now
+    n = 0
+    folder = paths.home() / "tmp"
+    if not folder.is_dir():
+        return 0
+    for p in folder.iterdir():
+        try:
+            if max_age and now - p.stat().st_mtime < max_age:
+                continue
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                p.unlink()
+            n += 1
+        except OSError:
+            pass
+    return n
+
+
+def cleanup_leftovers():
+    """設定檔寫壞留下的 .broken、寫到一半的 .tmp：清掉。回傳刪了幾個。"""
+    n = 0
+    for p in paths.home().glob("*.json.*"):
+        if p.suffix in (".broken", ".tmp"):
+            try:
+                p.unlink()
+                n += 1
+            except OSError:
+                pass
+    return n
+
+
 def write_last_run(results, path=None):
     data = {
         "time": time.strftime("%Y-%m-%d %H:%M:%S"),

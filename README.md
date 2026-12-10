@@ -94,6 +94,7 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 | `python $APP/run.py telegram <bot token>` | 下載完傳 Telegram 通知（見下面）；`telegram off` 關掉 |
 | `python $APP/run.py update` | 立刻更新 Magpie 和下載引擎（網站改版、突然抓不到時先試這個） |
 | `python $APP/run.py done` | 手動清空待存區（Magpie/inbox） |
+| `python $APP/run.py clean` | 清掉暫存（下載被中斷留下的、壞掉的設定備份）；不動下載好的檔案 |
 
 ## 下載完傳 Telegram 通知（可選）
 
@@ -103,6 +104,24 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
    會自動找到你的聊天、傳一則測試訊息。
 - token 只存在這台裝置的設定檔，不會上傳到 GitHub；**不要把 token 貼到任何聊天或網頁裡**。
 - 沒網路時不傳（結果一樣記在「最近下載」）。
+
+## 怎麼更新
+
+| | 怎麼更新 |
+|---|---|
+| **iPhone** | 自動：有網路時每天檢查一次，有新版就自己更新（設定 `auto_update`）。立刻更新：在 a-Shell 打 `python ~/Documents/Magpie/app/run.py update`（也會更新 yt-dlp、gallery-dl）。 |
+| **電腦（開發者）** | 雙擊 `D:\Magpie\收更新.bat`：確認雲端測試 → 在電腦上再測一次 → 發佈。發佈完 `D:\Magpie` 就是新版，關掉 Magpie 視窗再打開即可。 |
+| **電腦（其他人）** | 用 GitHub Desktop 的 Fetch / Pull 拿 main 的最新版。 |
+
+手機和其他人只會拿到 main 上的版本，也就是開發者用 收更新.bat 發佈過、雲端和本機測試都通過的版本。詳細流程見 [發佈與更新.md](發佈與更新.md)。
+
+## 暫存檔和清理
+
+Magpie 自己會清，不會越用越肥：
+- **下載暫存**（`Magpie/tmp`）：每次下載完就刪掉；下載被中斷留下的（例如 iPhone 把 a-Shell 關掉），下次下載時自動清掉超過 1 小時的。
+- **待存照片**（`Magpie/inbox`）：捷徑存進照片後立刻清空（捷徑最後那個 `rm`）。
+- **最近下載**只留 300 筆、**離線佇列**成功就拿掉。
+- 想手動全部清掉：`python ~/Documents/Magpie/app/run.py clean`（不會動下載好的檔案）。
 
 ## 常見問題
 

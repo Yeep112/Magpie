@@ -214,3 +214,44 @@ class MacAppTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CleanupTest(TempHome):
+    def make_tmp(self, name, age):
+        import time as _t
+        d = self.home / "tmp" / name
+        d.mkdir(parents=True)
+        (d / "x.part").write_bytes(b"x")
+        old = _t.time() - age
+        os.utime(d, (old, old))
+        return d
+
+    def test_old_leftovers_removed_recent_kept(self):
+        old = self.make_tmp("old", 7200)
+        new = self.make_tmp("new", 10)
+        self.assertEqual(core.cleanup_tmp(), 1)
+        self.assertFalse(old.exists())
+        self.assertTrue(new.exists())                      # 可能是另一個正在下載的
+        self.assertEqual(core.cleanup_tmp(max_age=0), 1)
+        self.assertFalse(new.exists())
+
+    def test_clean_command(self):
+        self.make_tmp("a", 10)
+        (self.home / "config.json.broken").write_text("x", encoding="utf-8")
+        (self.home / "queue.json.tmp").write_text("x", encoding="utf-8")
+        (self.home / "inbox").mkdir(exist_ok=True)
+        (self.home / "inbox" / "keep.jpg").write_bytes(b"x")
+        code, out = run(cli.main, ["clean"])
+        self.assertEqual(code, 0)
+        self.assertEqual(list((self.home / "tmp").iterdir()), [])
+        self.assertFalse((self.home / "config.json.broken").exists())
+        self.assertFalse((self.home / "queue.json.tmp").exists())
+        self.assertTrue((self.home / "inbox" / "keep.jpg").exists())    # 待存照片不動
+        self.assertIn("done", out)
+
+    def test_grab_cleans_old_leftovers(self):
+        old = self.make_tmp("crashed", 7200)
+        with mock.patch("magpie.updater.maybe_auto_update", return_value=None):
+            run(cli.cmd_grab, ["https://youtu.be/x"], is_online=online,
+                engines={"ytdlp": FakeEngine("ytdlp", files=["a.mp4"])})
+        self.assertFalse(old.exists())

@@ -14,6 +14,10 @@ iPhone 用的社群媒體下載器：在分享選單按「Magpie」→ a-Shell �
 - 發佈走 pending 流程：Claude 只推 pending，雲端測試沒通過不算完成。不要直接推 main、不要在 GitHub 按 Merge。
 - 要付費的東西先問使用者，以免費的做法為主。
 - 每個功能都要有離線時的行為（使用者常在外面、網路不穩）：沒網路時記進離線佇列，有網路再補。
+- **程式本身也要清暫存**：下載只能寫在 `Magpie/tmp/<隨機名稱>`，下載完刪掉；被中斷留下的由 `core.cleanup_tmp()` 在每次下載前清掉超過 1 小時的；
+  `run.py clean` 全部清（不動 downloads、不動 inbox）。新功能如果會產生暫存檔，要放在 tmp 底下或自己清掉，並加測試。
+- **更新相關的東西都要寫進 repo**：改到更新流程（手機自動更新 `updater.py`、收更新 `tools/receive.py`、`收更新.bat`、版本號、release.json）時，
+  同時更新 `發佈與更新.md`、README 的「怎麼更新」和 `docs/worklog.md`；每一版的 release.json 要寫給使用者看的更新說明（手機更新時會顯示）。
 - **測試完一定刪掉暫存資料**：測試只能寫在暫存資料夾（`tempfile`），用完自己刪；不能留在使用者的資料夾或系統暫存區（`tests/test_zz_cleanup.py` 會檢查）。Claude 自己手動測試產生的暫存檔也要清掉。
 
 ## Magpie 自己的規則
