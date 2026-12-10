@@ -158,7 +158,8 @@ def cookie_warning(path, site, now=None):
         days = max(1, int((exp - (_time.time() if now is None else now)) // 86400))
         return f"⚠ {site.label} 的 cookies 再 {days} 天過期：記得重新匯出"
     if state == "no_login":
-        return f"⚠ {site.label} 的 cookies 裡沒有登入資訊（匯出時可能沒登入）：登入後重新匯出"
+        return (f"⚠ {site.label} 的 cookies 裡沒有登入資訊（匯出時可能沒登入，或是用手機匯出的："
+                f"手機的 Safari 拿不到登入 cookie）：在電腦登入後重新匯出")
     return ""
 
 

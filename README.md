@@ -66,10 +66,18 @@
 
 Instagram、Weverse 等網站要登入才看得到內容。Magpie **不會向你要密碼**，而是用你瀏覽器的登入狀態（cookies）：
 
-1. 在電腦的 Chrome 安裝免費擴充功能 **Get cookies.txt LOCALLY**。
-2. 用 Chrome 登入該網站（例如 instagram.com），點擴充功能 → **Export**。
+1. 在電腦的 Chrome 或 Edge 安裝免費擴充功能 **Get cookies.txt LOCALLY**：
+   [Chrome / Edge](https://chromewebstore.google.com/detail/cclelndahbckbenkjhflpdbgdldlbecc)、[Firefox](https://addons.mozilla.org/firefox/addon/get-cookies-txt-locally/)。
+2. 用同一個瀏覽器登入該網站，點擴充功能 → **Export**。登入頁：
+   [Instagram](https://www.instagram.com/)、[Threads](https://www.threads.com/)、[Weverse](https://weverse.io/)、[Facebook](https://www.facebook.com/)、[X](https://x.com/)、[TikTok](https://www.tiktok.com/)。
 3. **不用改檔名**：匯出的 `www.instagram.com_cookies.txt` 這種名字就可以（檔名裡有網站名稱就認得，例如 instagram、weverse、facebook、x）。
 4. 傳到 iPhone（iCloud 雲碟、AirDrop 都可以），在「檔案」app 移到 **我的 iPhone › a-Shell › Magpie › cookies**。
+
+找不到這些連結時：在 a-Shell 打 `python ~/Documents/Magpie/app/run.py cookies`（或 `… cookies instagram`）會列出來；
+電腦版按「登入用 cookies ▾」選單；需要登入、cookies 過期時，捷徑通知和 Telegram 提醒也會附上這一段的連結。
+
+**手機不能匯出嗎？** Safari 的擴充功能看不到 HttpOnly 的 cookie，而 Instagram、Threads 的登入 cookie（sessionid）就是這種，
+所以手機匯出的檔案沒有登入資訊（`doctor` 會顯示「裡面沒有登入資訊」）。請用電腦匯出。
 
 注意：
 - cookies 等於你的登入狀態，**不要傳給別人**；它只存在你的手機上，Magpie 不會上傳到任何地方。

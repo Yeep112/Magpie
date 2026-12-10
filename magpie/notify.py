@@ -85,7 +85,10 @@ def remind_cookies(cfg, now=None, sender=None):
         if warn and now - float(state.get(site.key, 0) or 0) >= REMIND_EVERY:
             lines.append(warn)
             state[site.key] = now
+    if lines:
+        from . import cookiehelp
+        lines = lines + ["", "重新匯出："] + cookiehelp.steps()
     if lines and (sender or send)(cfg, "🐦‍⬛ Magpie 提醒\n" + "\n".join(lines)):
         jsonfile.write(state_file, state)
-        return lines
+        return [ln for ln in lines if ln.startswith("⚠")]
     return []

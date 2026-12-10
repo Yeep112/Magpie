@@ -8,6 +8,7 @@
   python $APP/run.py clean               清掉暫存（下載被中斷留下的）
   python $APP/run.py telegram <token>    下載完傳 Telegram 通知（off = 關掉）
   python $APP/run.py doctor              檢查環境（套件、ffmpeg、網路、cookies）
+  python $APP/run.py cookies [網站]      怎麼拿登入用的 cookies（匯出工具、登入頁的連結）
   python $APP/run.py inspect <網址>      Threads 抓不到時：印出網頁摘要給開發者看
   python $APP/run.py update              更新 Magpie 和下載引擎
   python $APP/run.py setup               第一次安裝（install.py 會自動跑）
@@ -24,7 +25,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import __version__, config, core, history, media, network, notify, paths, queue, sites, updater
+from . import __version__, config, cookiehelp, core, history, media, network, notify, paths, queue, sites, updater
 from . import shortcut as ios_shortcut
 from .legal import DISCLAIMER
 
@@ -338,6 +339,7 @@ def cmd_doctor(check_network=True):
     _out(f"  登入 cookies：{'、'.join(found) if found else '沒有（Instagram、Weverse 可能需要）'}")
     from .engines import cookie_site_key
     labels = {s.key: s.label for s in sites.SITES}
+    any_bad = False
     for f in sorted(paths.cookies_dir().iterdir()):
         if not f.is_file() or f.name.startswith("."):
             continue
@@ -351,10 +353,39 @@ def cmd_doctor(check_network=True):
             text = {"ok": f"登入有效到 {when}", "soon": f"{when} 就過期，記得重新匯出",
                     "expired": f"{when} 已經過期，請重新匯出", "no_login": "裡面沒有登入資訊（匯出時可能沒登入）",
                     "unknown": ""}[state]
+            any_bad = any_bad or state not in ("ok", "unknown")
             _out(f"    {'✓' if state in ('ok', 'unknown') else '⚠'} {f.name} → {labels[key]}" + (f"（{text}）" if text else ""))
         else:
+            any_bad = True
             _out(f"    ✗ {f.name}：認不出是哪個網站的（檔名要有網站名稱，例如 instagram、weverse），也要是 .txt")
+    if not found or any_bad:
+        _out(f"    {cookiehelp.short_line()}（或打：python run.py cookies）")
     _out(f"  離線佇列：{len(queue.load())} 個；待存照片：{len([p for p in paths.inbox().iterdir() if media.is_media(p)])} 個")
+    return 0
+
+
+def cmd_cookies(rest):
+    """印出怎麼拿 cookies：匯出工具、網站登入頁、教學的連結（連結寫死在程式裡）。"""
+    site = None
+    for t in rest:
+        key = t.strip().lower()
+        site = next((s for s in sites.SITES if s.key == key or key in s.label.lower()
+                     or any(key == d.split(".")[0] for d in s.domains)), None)
+        if site is None:
+            for u in sites.extract_urls(t):
+                site = sites.detect(u)
+    folder = cookiehelp.FOLDER_PHONE if paths.is_ios() or not rest else str(paths.cookies_dir())
+    _out("登入用的 cookies 要在電腦匯出（手機的 Safari 拿不到 Instagram、Threads 的登入 cookie）：")
+    for line in cookiehelp.steps(site.key if site else None, site.label if site else None,
+                                 folder=cookiehelp.FOLDER_PHONE if paths.is_ios() else folder):
+        _out("  " + line)
+    if not site:
+        _out("各網站的登入頁：")
+        for s in sites.SITES:
+            page = cookiehelp.login_page(s.key)
+            if page:
+                _out(f"  · {s.label}：{page}")
+    _out("放好之後打 python run.py doctor 檢查；cookies 等於登入狀態，不要傳給別人。")
     return 0
 
 
@@ -517,6 +548,8 @@ def main(argv=None):
         return cmd_config(rest)
     if cmd == "inspect":
         return cmd_inspect(rest)
+    if cmd == "cookies":
+        return cmd_cookies(rest)
     if cmd == "doctor":
         return cmd_doctor(check_network="--offline" not in unknown)
     if cmd == "update":

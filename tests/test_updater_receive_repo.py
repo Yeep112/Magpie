@@ -146,7 +146,7 @@ class RepoTest(unittest.TestCase):
                     binary = re.search(r"['\"][rwax+]*b[rwax+]*['\"]", args)
                     if ("'w'" in args or '"w"' in args or "encoding" not in args) and not binary \
                             and "encoding" not in args and "urlopen" not in line and "zf.open" not in line \
-                            and "opener.open" not in line:                     # 開網址，不是開檔案
+                            and "opener.open" not in line and "webbrowser.open" not in line:                   # 開網址，不是開檔案
                         bad.append(f"{path.name}:{n}: {line.strip()}")
         self.assertEqual(bad, [])
 

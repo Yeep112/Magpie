@@ -101,6 +101,11 @@ def summarize(results, n_inbox, version=CURRENT_VERSION, no_urls=False, stashed=
             if n.startswith(("⚠", "ℹ")) and n not in extra and not (r.preview and n.startswith("提示")):
                 extra.append(n)
     lines.extend(n[:160] for n in extra[:2])
+    cookie_trouble = any(r.status == "need_login" or r.preview for r in results) or \
+        any("cookies" in n for n in extra[:2])
+    if cookie_trouble:
+        from . import cookiehelp
+        lines.append(cookiehelp.short_line())
     if stashed:
         lines.append(f"· 上次沒存的 {stashed} 個檔案移到「檔案」app：a-Shell › Magpie › downloads › 未存進照片")
     if outdated(version):

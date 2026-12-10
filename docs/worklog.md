@@ -2,6 +2,22 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
+## v0.5.2（2026-12-10）— 加上「去哪裡拿 cookies」的連結｜狀態：已推 pending
+
+- 使用者問手機能不能匯出 cookies：Safari 擴充功能看不到 HttpOnly cookie（Instagram / Threads 的 sessionid 是），所以要用電腦匯出。
+  使用者要「軟體加上網址連結，讓我找得到 cookie」。
+- `magpie/cookiehelp.py`（新）：寫死的連結 —— Get cookies.txt LOCALLY（Chrome 線上應用程式商店 ID cclelndahbckbenkjhflpdbgdldlbecc、Firefox）、
+  README「需要登入的網站（cookies）」錨點 `#需要登入的網站cookies`（測試會檢查標題還在）、各網站登入頁；`steps()`、`short_line()`。
+- 用在：
+  - `run.py cookies [網站或網址]`（新指令，HELP 也加了）。
+  - `doctor`：沒有 cookies 或有過期 / 沒登入資訊 / 認不出的檔案時，多印教學連結。
+  - 捷徑通知（`shortcut.summarize`）：need_login、只抓到預覽圖、或附註提到 cookies 時加一行「→ 怎麼拿 cookies：<教學>」。
+  - Telegram cookies 提醒（`notify.remind_cookies`）：附完整步驟和連結（Telegram 的連結可以直接點）；回傳值仍只有 ⚠ 那幾行。
+  - 電腦版：「登入用 cookies 資料夾」按鈕改成 ttk.Menubutton「登入用 cookies ▾」，選單項目由 `gui.cookie_menu_items()` 產生
+    （打開資料夾、安裝匯出工具、看教學、各網站登入頁；`webbrowser.open`）。排版要看雲端截圖。
+  - `cookie_warning` 的「沒有登入資訊」加上「或是用手機匯出的」。
+- 測試：tests/test_v052.py。
+
 ## v0.5.1（2026-12-10）— 直接按捷徑補下載離線佇列、通知說捷徑要不要重新加入｜狀態：已推 pending
 
 - 使用者要「直接按捷徑時順便補下載離線佇列」：`cli._grab` 沒網址又是從捷徑來時，有網路 → 先 `_update_from_shortcut()`（更新程式和引擎，

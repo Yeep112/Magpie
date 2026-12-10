@@ -17,6 +17,30 @@ from .legal import DISCLAIMER
 QUALITY = (("最高畫質", "best"), ("1080p", "1080"), ("720p", "720"), ("480p", "480"))
 
 
+def open_link(url):
+    """用預設瀏覽器打開寫死在程式裡的連結（cookiehelp 的匯出工具、登入頁、教學）。"""
+    import webbrowser
+    webbrowser.open(url)
+
+
+def cookie_menu_items(opener=None, folder_opener=None):
+    """「登入用 cookies」選單的項目：(文字, 動作)；文字是 None 代表分隔線。"""
+    from . import cookiehelp, sites
+    go = opener or open_link
+    folder = folder_opener or open_folder
+    items = [("打開 cookies 資料夾（匯出的檔案放這裡）", lambda: folder(paths.cookies_dir())),
+             (None, None),
+             (f"安裝匯出工具 {cookiehelp.EXPORT_TOOL}（Chrome / Edge）", lambda: go(cookiehelp.EXPORT_CHROME)),
+             (f"安裝匯出工具（Firefox）", lambda: go(cookiehelp.EXPORT_FIREFOX)),
+             ("看教學：怎麼匯出 cookies", lambda: go(cookiehelp.GUIDE)),
+             (None, None)]
+    for s in sites.SITES:
+        page = cookiehelp.login_page(s.key)
+        if page:
+            items.append((f"打開 {s.label} 登入頁", (lambda p=page: go(p))))
+    return items
+
+
 def open_folder(path):
     path = Path(path)
     path.mkdir(parents=True, exist_ok=True)
@@ -214,7 +238,7 @@ class App:
         self.text.tag_configure("head", font=(self.family, 10, "bold"))
 
     def _build_bottom(self):
-        ttk = self.ttk
+        tk, ttk = self.tk, self.ttk
         f = ttk.Frame(self.root, padding=(16, 8, 16, 12))
         f.grid(row=4, column=0, sticky="ew")
         f.columnconfigure(5, weight=1)
@@ -224,7 +248,15 @@ class App:
         self.queue_btn.grid(row=0, column=1)
         self.engines_btn = ttk.Button(f, text="更新下載引擎", command=self.update_engines)
         self.engines_btn.grid(row=0, column=2, padx=(8, 0))
-        self.cookies_btn = ttk.Button(f, text="登入用 cookies 資料夾", command=lambda: open_folder(paths.cookies_dir()))
+        # 登入用 cookies：一個下拉選單，資料夾、匯出工具、各網站登入頁、教學都在這裡
+        self.cookies_btn = ttk.Menubutton(f, text="登入用 cookies ▾")
+        self.cookies_menu = tk.Menu(self.cookies_btn, tearoff=0)
+        for label, action in cookie_menu_items():
+            if label is None:
+                self.cookies_menu.add_separator()
+            else:
+                self.cookies_menu.add_command(label=label, command=action)
+        self.cookies_btn["menu"] = self.cookies_menu
         self.cookies_btn.grid(row=0, column=3, padx=(8, 0))
         self.legal_btn = ttk.Button(f, text="免責聲明", command=self.show_disclaimer)
         self.legal_btn.grid(row=0, column=4, padx=(8, 0))
