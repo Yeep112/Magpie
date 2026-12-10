@@ -2,7 +2,23 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.4.0（2026-12-10）— 捷徑第 2 版：自己安裝 Magpie、版本提醒、通知顯示結果｜狀態：已推 pending
+## v0.4.1（2026-12-10）— 第 2 版捷徑的 iCloud 連結｜狀態：已推 pending
+
+**為什麼**：使用者照 docs/捷徑設定.md 在手機上把捷徑改成第 2 版，實測成功（YouTube 分享 → a-Shell 下載 → 回到捷徑 →
+存進照片 → 通知「✓ 存進照片：1 個檔案」），重新分享了 iCloud 連結。
+
+**做了什麼**
+- README「安裝」第 2 步換成新連結 https://www.icloud.com/shortcuts/9ec2fd4c30be4594ba483370c3604058，拿掉第 1 版連結。
+- 版本號 0.4.1（__init__.py、release.json、Info.plist）。
+
+**實際操作時發現和文件不同的地方（使用者還沒同意改文件，先記下來）**
+- a-Shell Execute Command 的結果變數叫 **output**（文件寫 Shell Result）。
+- 「Get File」搜尋結果有兩個：要選藍色資料夾圖示的 Get File from Folder，不是黃色螺旋 a-Shell 的。
+- 選 File 變數：長按資料夾欄位 → Select Variable → 點「Get file from a-Shell」下面的 File。
+- 最後的 cat 動作建議打開 Keep going after an error。
+- D（Import Question）使用者是否設定成功還不知道。
+
+## v0.4.0（2026-12-10）— 捷徑第 2 版：自己安裝 Magpie、版本提醒、通知顯示結果｜狀態：已發佈
 
 **為什麼**：使用者想直接從手機把捷徑分享給別人。第 1 版捷徑分享出去，對方還要先在 a-Shell 貼安裝指令、
 而且「Get contents of folder」選的 inbox 資料夾到別人手機上會失效（inbox 也要裝好才存在）；捷徑本身也不會自動更新。
@@ -26,7 +42,7 @@
   沒安裝時用假網路走完 下載 install.py → 安裝 → 接著執行、沒網路時記進佇列、版本提醒、notice 內容、出錯也跳回捷徑。
 
 **還沒做完**
-- 使用者要在手機上照 `docs/捷徑設定.md` 改好捷徑、重新分享，README 換上第 2 版的 iCloud 連結（目前寫「連結更新中」）。
+- （v0.4.1 已完成）手機上改好捷徑、重新分享，README 換上第 2 版連結。
 - a-Shell 實際解析這段 `python -c` 的情況只能在手機上確認（電腦上用 shlex 模擬）。
 - Import Question 能不能選「Folder」要在手機上看；不行的話對方要自己點一次資料夾。
 - 舊的待辦：Threads/Weverse/Instagram 真連結測試、iPhone 匯出 cookies、電腦版單一視窗。

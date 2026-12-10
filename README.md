@@ -15,12 +15,12 @@
 
 1. App Store 安裝 **a-Shell**（免費。注意不是 a-Shell mini，mini 沒有 Python），**打開一次**再關掉。
 2. **加入 Magpie 捷徑**：在 iPhone 上打開捷徑的 iCloud 連結 → 按「加入捷徑」（Add Shortcut）。
+   https://www.icloud.com/shortcuts/9ec2fd4c30be4594ba483370c3604058
    問你資料夾時，選 **我的 iPhone › a-Shell**（選 a-Shell 本身，右上角「打開」）。
-   - 第 2 版捷徑（會自動安裝 Magpie）：**連結更新中**，開發者重新分享後會放在這裡。
-   - 第 1 版捷徑（要先做下面第 4 步的手動安裝）：https://www.icloud.com/shortcuts/4ba47e641ef34d32866008d8c0fe5a65
+   （這是第 2 版捷徑，會自動安裝 Magpie。加過舊版捷徑的請刪掉、改加這個。）
 3. 在任何 app 按「分享」→「Magpie」。**第一次會自動安裝 Magpie**（要網路，約 1～2 分鐘，會看到 a-Shell 在跑），裝好接著下載。
    第一次跳出的「允許…？」（a-Shell、照片、檔案）都選允許。
-4. （只有自動安裝失敗、或用第 1 版捷徑時）手動安裝：打開 a-Shell，貼上這**一行**、按 Enter：
+4. （只有自動安裝失敗時）手動安裝：打開 a-Shell，貼上這**一行**、按 Enter：
    ```
    python -c "import urllib.request as u;exec(u.urlopen('https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py').read())"
    ```
