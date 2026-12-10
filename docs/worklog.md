@@ -2,7 +2,23 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.4.9（2026-12-10）— Threads 借 cookies 失敗就不帶 cookies 再試｜狀態：已推 pending
+## v0.4.10（2026-12-10）— Threads 改看嵌入版網頁｜狀態：已推 pending
+
+**為什麼**：v0.4.9 inspect 結果（不帶 cookies）：網頁 67 萬字、32 個 JSON 區塊、代碼出現 11 次，但
+image_versions2 / video_versions / carousel_media 都是 0 次、login 17 次 → 沒登入時 Threads 不把貼文的圖片資料放在網頁裡。
+借用 Instagram cookies 一樣 404。
+
+**做了什麼**
+- `engines/threads.py`：貼文網頁找不到時，改抓 `<貼文網址>/embed`（Threads 給其他網站嵌入用的版本，不用登入），
+  從 `<img>`（srcset 取最大）、`<video>`/`<source>` 拿 cdninstagram / fbcdn 的網址；排除大頭貼（s150x150、t51.2885-19…）
+  和網站圖示（static.cdninstagram.com、rsrc.php）。測試給假的 fetch 時嵌入版也用它（不真的連網）。
+- `inspect` 加印嵌入版摘要（標籤數、圖庫網址數、找到幾個、幾個影片），完整網頁存 logs/embed.html。
+- 測試：embed_url、嵌入版解析（srcset、&amp;、大頭貼、非圖庫網址）、下載改用嵌入版。
+
+**還沒做完**
+- 真的嵌入版網頁結構要在手機上確認（請使用者再跑 inspect / 直接分享測試）。
+
+## v0.4.9（2026-12-10）— Threads 借 cookies 失敗就不帶 cookies 再試｜狀態：已發佈
 
 **為什麼**：v0.4.8 實測：借用 Instagram 的 cookies 去開 Threads 貼文得到 **HTTP 404**（v0.4.7 不帶 cookies 時網頁打得開，
 只是找不到圖片）；inspect 也因為 404 什麼都沒印。所以 Instagram 的 cookies 不能直接給 Threads 用（至少這樣不行）。

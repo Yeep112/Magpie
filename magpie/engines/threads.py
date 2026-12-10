@@ -84,6 +84,46 @@ def find_media(page_html, code):
     return []
 
 
+_TAG = re.compile(r"<(img|video|source)\b([^>]*)>", re.I)
+_CDN = ("cdninstagram.com", "fbcdn.net")
+_SKIP = ("s150x150", "s64x64", "s100x100", "profile_pic", "/t51.2885-19/", "/t51.82787-19/",   # 大頭貼
+         "static.cdninstagram.com", "/rsrc.php/")                                              # 網站圖示
+
+
+def embed_url(url):
+    """貼文的嵌入版網頁（給其他網站嵌入用的，不用登入，圖片直接寫在網頁裡）。"""
+    parts = urlsplit(url)
+    return f"https://{parts.netloc}{parts.path.rstrip('/')}/embed"
+
+
+def _attr(attrs, name):
+    m = re.search(r'\b' + name + r'\s*=\s*"([^"]*)"', attrs, re.I) or \
+        re.search(r"\b" + name + r"\s*=\s*'([^']*)'", attrs, re.I)
+    return html.unescape(m.group(1)) if m else ""
+
+
+def find_embed_media(page_html):
+    """嵌入版網頁 → [(網址, "video"/"image")]：<video>/<source> 的影片、<img> 的圖（srcset 取最大），不要大頭貼。"""
+    out, seen = [], set()
+    for tag, attrs in _TAG.findall(page_html or ""):
+        tag = tag.lower()
+        src = _attr(attrs, "src")
+        if tag == "img":
+            srcset = _attr(attrs, "srcset")
+            if srcset:
+                best = max((c.strip().rsplit(" ", 1) for c in srcset.split(",") if c.strip()),
+                           key=lambda p: float(re.sub(r"[^0-9.]", "", p[1]) or 0) if len(p) == 2 else 0)
+                src = best[0] or src
+        if not src.startswith("https://") or not any(c in src for c in _CDN) or any(s in src for s in _SKIP):
+            continue
+        key = urlsplit(src).path
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append((src, "video" if tag in ("video", "source") or ".mp4" in key else "image"))
+    return out[:MAX_ITEMS * 2]
+
+
 def _cookie(name, value, domain, path, secure, expires):
     return http.cookiejar.Cookie(0, name, value, None, False, domain, True, domain.startswith("."), path or "/",
                                  True, secure, expires, False, None, None, {})
@@ -164,10 +204,20 @@ def summarize_page(page, code, final_url=""):
     return [x for x in lines if x]
 
 
+def summarize_embed(page):
+    tags = _TAG.findall(page or "")
+    cdn = [t for t, a in tags if any(c in a for c in _CDN)]
+    found = find_embed_media(page)
+    return [f"嵌入版網頁大小：{len(page or '')} 字",
+            f"  img / video / source 標籤：{len(tags)} 個，其中 Instagram 圖庫的：{len(cdn)} 個",
+            f"  找到的檔案：{len(found)} 個（影片 {sum(1 for _, k in found if k == 'video')} 個）"]
+
+
 def download(job, fetch=None, get_file=None):
     code = post_code(job.url)
     if not code:
         raise Unsupported("不是 Threads 的貼文網址（要有 /post/ 或 /t/）")
+    custom_fetch = fetch is not None                  # 測試會給假的 fetch：嵌入版也用它，不真的連網
     if fetch is None:
         cookie, borrowed = job.cookiefile, False
         if not cookie:
@@ -191,7 +241,17 @@ def download(job, fetch=None, get_file=None):
         raise EngineError(f"打不開這篇貼文（{e}）")
     items = find_media(page, code)
     if not items:
-        raise Unsupported("網頁裡找不到這篇貼文的圖片或影片（可能要登入：放 threads 的 cookies）")
+        # 沒登入時貼文網頁裡沒有圖片資料：改看嵌入版（不用登入）
+        try:
+            emb = fetch(embed_url(job.url)) if custom_fetch else fetch_page(embed_url(job.url))
+            items = find_embed_media(emb)
+        except Exception as e:
+            job.log(f"  （嵌入版也打不開：{e}）")
+            items = []
+        if items:
+            job.log(f"  （用嵌入版網頁找到 {len(items)} 個）")
+    if not items:
+        raise Unsupported("網頁裡找不到這篇貼文的圖片或影片（可能要登入：放 threads.com 的 cookies）")
     out = []
     for i, (url, _kind) in enumerate(items, 1):
         try:

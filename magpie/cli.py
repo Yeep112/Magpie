@@ -291,6 +291,14 @@ def cmd_inspect(rest):
         for line in threads.summarize_page(text, code, final):
             _out("  " + line)
         page = page or text
+    _out("── 嵌入版（不用登入）")
+    try:
+        emb = threads.fetch_page(threads.embed_url(url))
+        for line in threads.summarize_embed(emb):
+            _out("  " + line)
+        (paths.logs_dir() / "embed.html").write_text(emb, encoding="utf-8")
+    except Exception as e:
+        _out(f"  ✗ 打不開：{e}")
     if page is None:
         return 1
     path = paths.logs_dir() / "page.html"

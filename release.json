@@ -1,8 +1,8 @@
 {
-  "version": "0.4.9",
+  "version": "0.4.10",
   "date": "2026-12-10",
   "notes": [
-    "Threads：借用 Instagram 的 cookies 打不開（404）時，自動改成不帶 cookies 再試",
-    "inspect 指令會分別試「帶 cookies」和「不帶 cookies」，兩種結果都印出來"
+    "Threads：沒登入時貼文網頁沒有圖片資料，改看 Threads 的「嵌入版」網頁（給其他網站嵌入用的，不用登入）",
+    "inspect 也會印出嵌入版網頁的摘要"
   ]
 }

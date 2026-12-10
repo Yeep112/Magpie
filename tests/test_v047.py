@@ -84,6 +84,16 @@ class ThreadsDownloadTest(TempHome):
             threads.download(self.job("https://www.threads.com/@a"), fetch=lambda u: "", get_file=lambda u, s: None)
 
 
+EMBED = (
+    '<div><img class="HeaderProfile" src="https://scontent.cdninstagram.com/v/t51.2885-19/pic_s150x150.jpg?x=1">'
+    '<img src="https://scontent-tpe1-1.cdninstagram.com/v/t51.29350-15/a_640.jpg?a=1&amp;b=2" '
+    'srcset="https://scontent-tpe1-1.cdninstagram.com/v/t51.29350-15/a_640.jpg?a=1&amp;b=2 640w, '
+    'https://scontent-tpe1-1.cdninstagram.com/v/t51.29350-15/a_1440.jpg?a=1&amp;b=2 1440w">'
+    '<img src="https://scontent-tpe1-1.cdninstagram.com/v/t51.29350-15/b.jpg">'
+    '<video poster="https://x.cdninstagram.com/p.jpg"><source src="https://scontent.cdninstagram.com/o1/v/c.mp4?e=1" type="video/mp4"></video>'
+    '<img src="https://static.cdninstagram.com/rsrc.php/logo.png" class="x">'
+    '<img src="https://example.com/notcdn.jpg"></div>')
+
 COOKIES = ("# Netscape HTTP Cookie File\n"
            "#HttpOnly_.instagram.com\tTRUE\t/\tTRUE\t2000000000\tsessionid\tSECRET\n"
            ".instagram.com\tTRUE\t/\tTRUE\t2000000000\tcsrftoken\tTOKEN\n")
@@ -131,7 +141,9 @@ class ThreadsCookieAndInspectTest(TempHome):
         from magpie import cli, paths
         (paths.cookies_dir() / "instagram.txt").write_text(COOKIES, encoding="utf-8")
         page = "<title>Threads</title>" + page_with(POST)
-        with mock.patch.object(threads, "fetch_page", lambda *a, **k: (page, "https://www.threads.com/@a/post/DguKzJok0eg")):
+        def fake(*a, **k):
+            return (page, "https://www.threads.com/@a/post/DguKzJok0eg") if k.get("with_url") else EMBED
+        with mock.patch.object(threads, "fetch_page", fake):
             buf = io.StringIO()
             with redirect_stdout(buf):
                 code = cli.main(["inspect", "https://www.threads.com/@a/post/DguKzJok0eg?xmt=1"])
@@ -142,6 +154,38 @@ class ThreadsCookieAndInspectTest(TempHome):
         self.assertIn("不帶 cookies", out)
         self.assertNotIn("SECRET", out)
         self.assertTrue((paths.logs_dir() / "page.html").exists())
+        self.assertIn("嵌入版", out)
+        self.assertIn("找到的檔案：3 個（影片 1 個）", out)
+
+
+class ThreadsEmbedTest(TempHome):
+    def test_embed_url(self):
+        self.assertEqual(threads.embed_url("https://www.threads.com/@a/post/DgwK7wXjzty?xmt=1&slof=1"),
+                         "https://www.threads.com/@a/post/DgwK7wXjzty/embed")
+
+    def test_find_embed_media(self):
+        got = threads.find_embed_media(EMBED)
+        urls = [u for u, _ in got]
+        self.assertIn("https://scontent-tpe1-1.cdninstagram.com/v/t51.29350-15/a_1440.jpg?a=1&b=2", urls)   # srcset 最大、&amp; 還原
+        self.assertNotIn("https://scontent-tpe1-1.cdninstagram.com/v/t51.29350-15/a_640.jpg?a=1&b=2", urls)
+        self.assertFalse(any("s150x150" in u for u in urls))                                         # 不要大頭貼
+        self.assertFalse(any("example.com" in u for u in urls))
+        self.assertIn(("https://scontent.cdninstagram.com/o1/v/c.mp4?e=1", "video"), got)
+
+    def test_download_falls_back_to_embed(self):
+        no_media = "<html>" + '<script type="application/json">{"code":"DgwK7wXjzty"}</script></html>'
+
+        def fetch(u):
+            return EMBED if u.endswith("/embed") else no_media
+
+        def get_file(u, stem):
+            p = Path(self.home) / (stem + (".mp4" if ".mp4" in u else ".jpg"))
+            p.write_bytes(b"x")
+            return p
+        url = "https://www.threads.com/@a/post/DgwK7wXjzty?xmt=1"
+        job = Job(url=url, site=sites.detect(url), workdir=self.home, cfg=config.load(), log=lambda *_: None)
+        out = threads.download(job, fetch=fetch, get_file=get_file)
+        self.assertEqual(len(out), 3)
 
 
 class ThreadsBorrowFallbackTest(TempHome):
