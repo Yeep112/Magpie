@@ -1,9 +1,8 @@
 {
-  "version": "0.4.6",
+  "version": "0.4.7",
   "date": "2026-12-10",
   "notes": [
-    "新的 iPhone 捷徑：2 個以上檔案時跳出清單，全部已打勾，取消不要的、按完成，其他直接存進照片",
-    "捷徑連結：https://www.icloud.com/shortcuts/46bd82ab02ba4faea74fe2af42007da0",
-    "用舊捷徑的人：刪掉舊的、加入這個新的"
+    "Threads 可以下載了：Magpie 自己讀貼文資料，圖集每一張取最大的圖、影片取影片（以前只抓得到預覽圖）",
+    "Threads 有些貼文要登入：在電腦登入 threads.com 匯出 cookies，放進 Magpie/cookies（檔名不用改）"
   ]
 }

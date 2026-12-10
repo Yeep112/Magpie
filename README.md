@@ -51,7 +51,7 @@
 | X（Twitter） | ✓ | 有些貼文要 cookies |
 | TikTok | ✓ | |
 | Weverse | △ | **幾乎都要登入**（放 cookies） |
-| Threads | △ | 支援還在補強；抓不到時至少會存網頁預覽圖 |
+| Threads | △ | Magpie 自己讀貼文資料（下載引擎不支援 Threads）；圖集、影片都抓；有些貼文要 threads.com 的 cookies |
 | 其他網站 | △ | yt-dlp 支援的上千個網站多半可以 |
 
 每個網站會依序試好幾種下載方式，一種不行就換下一種。

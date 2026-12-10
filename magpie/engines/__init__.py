@@ -174,5 +174,5 @@ def _sites():
 
 
 def load_engines():
-    from . import gallerydl, ogmeta, ytdlp
-    return {m.NAME: m for m in (ytdlp, gallerydl, ogmeta)}
+    from . import gallerydl, ogmeta, threads, ytdlp
+    return {m.NAME: m for m in (ytdlp, gallerydl, threads, ogmeta)}

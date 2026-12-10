@@ -1,0 +1,88 @@
+"""v0.4.7：Threads 自己讀貼文資料（gallery-dl、yt-dlp 都不支援 Threads）。"""
+import json
+import unittest
+from pathlib import Path
+
+from tests.helpers import TempHome
+
+from magpie import config, sites
+from magpie.engines import Job, Unsupported, load_engines
+from magpie.engines import threads
+
+
+def page_with(*blobs):
+    scripts = "".join(f'<script type="application/json" data-sjs>{json.dumps(b)}</script>' for b in blobs)
+    return f"<html><head></head><body>{scripts}</body></html>"
+
+
+POST = {
+    "require": [["ScheduledServerJS", {"__bbox": {"result": {"data": {"data": {"edges": [{"node": {"thread_items": [
+        {"post": {"code": "DguKzJok0eg", "carousel_media": [
+            {"image_versions2": {"candidates": [
+                {"url": "https://cdn.example/small1.jpg", "width": 320, "height": 400},
+                {"url": "https://cdn.example/big1.jpg", "width": 1440, "height": 1800}]}},
+            {"video_versions": [{"type": 101, "url": "https://cdn.example/clip2.mp4"}],
+             "image_versions2": {"candidates": [{"url": "https://cdn.example/cover2.jpg", "width": 1080, "height": 1920}]}},
+        ]}},
+        {"post": {"code": "REPLY123", "image_versions2": {"candidates": [
+            {"url": "https://cdn.example/reply.jpg", "width": 1080, "height": 1080}]}}},
+    ]}}]}}}}}]],
+}
+
+
+class ThreadsParseTest(unittest.TestCase):
+    def test_post_code(self):
+        self.assertEqual(threads.post_code(
+            "https://www.threads.com/@kam041211/post/DguKzJok0eg?xmt=AQG0&slof=1"), "DguKzJok0eg")
+        self.assertEqual(threads.post_code("https://www.threads.net/t/CvBIUAdrTOz"), "CvBIUAdrTOz")
+        self.assertEqual(threads.post_code("https://www.threads.com/@someone"), "")
+
+    def test_carousel_best_image_and_video(self):
+        got = threads.find_media(page_with({"other": 1}, POST), "DguKzJok0eg")
+        self.assertEqual(got, [("https://cdn.example/big1.jpg", "image"), ("https://cdn.example/clip2.mp4", "video")])
+
+    def test_only_this_post_not_replies(self):
+        got = threads.find_media(page_with(POST), "REPLY123")
+        self.assertEqual(got, [("https://cdn.example/reply.jpg", "image")])
+        self.assertEqual(threads.find_media(page_with(POST), "NOTHERE"), [])
+
+    def test_broken_json_ignored(self):
+        bad = '<script type="application/json">{"code":"DguKzJok0eg", broken</script>'
+        self.assertEqual(threads.find_media(bad + page_with(POST), "DguKzJok0eg")[0][1], "image")
+
+    def test_registered_first_for_threads(self):
+        site = sites.detect("https://www.threads.com/@a/post/DguKzJok0eg")
+        self.assertEqual(site.key, "threads")
+        self.assertEqual(site.engines[0], "threads")
+        self.assertIn("threads", load_engines())
+        self.assertNotIn("Claude", site.login_hint)               # 給其他使用者看的訊息
+
+
+class ThreadsDownloadTest(TempHome):
+    def job(self, url):
+        return Job(url=url, site=sites.detect(url), workdir=self.home, cfg=config.load(), log=lambda *_: None)
+
+    def test_download_with_fake_network(self):
+        fetched = []
+
+        def get_file(url, stem):
+            fetched.append(url)
+            p = Path(self.home) / (stem + (".mp4" if url.endswith(".mp4") else ".jpg"))
+            p.write_bytes(b"data")
+            return p
+
+        out = threads.download(self.job("https://www.threads.com/@a/post/DguKzJok0eg?x=1"),
+                               fetch=lambda u: page_with(POST), get_file=get_file)
+        self.assertEqual(len(out), 2)
+        self.assertEqual(fetched, ["https://cdn.example/big1.jpg", "https://cdn.example/clip2.mp4"])
+
+    def test_not_found_is_unsupported(self):
+        with self.assertRaises(Unsupported):
+            threads.download(self.job("https://www.threads.com/@a/post/NOTHERE"),
+                             fetch=lambda u: page_with(POST), get_file=lambda u, s: None)
+        with self.assertRaises(Unsupported):
+            threads.download(self.job("https://www.threads.com/@a"), fetch=lambda u: "", get_file=lambda u, s: None)
+
+
+if __name__ == "__main__":
+    unittest.main()

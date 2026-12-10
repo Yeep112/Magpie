@@ -2,7 +2,26 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.4.6（2026-12-10）— 改回「多個檔案時取消不要的再存」｜狀態：已推 pending
+## v0.4.7（2026-12-10）— Threads 自己讀貼文資料｜狀態：已推 pending
+
+**為什麼**：使用者測 Threads（https://www.threads.com/@…/post/DguKzJok0eg）：gallery-dl、yt-dlp 都說不支援，
+只存到預覽圖。在 a-Shell 查 `gallery_dl.extractor.find()` 對 threads.net 和 threads.com 都回傳 None：gallery-dl 沒有 Threads。
+同一時間 Instagram 有 cookies 後 20 張圖集成功。
+
+**做了什麼**
+- `magpie/engines/threads.py`（新，只用標準函式庫）：抓貼文網頁（有 threads cookies 就帶上），讀所有
+  `<script type="application/json">`，找 `code` 等於網址裡貼文代碼的那篇（不會抓到回覆），carousel_media 每一張
+  取影片（video_versions）或最大的圖（image_versions2.candidates 面積最大）；只下載這些網址。
+- `sites.py`：Threads 的引擎順序改成 threads → gallerydl → ytdlp → ogmeta；登入提示不再寫「貼給 Claude」
+  （其他使用者也會看到），改成「匯出 threads.com 的 cookies」。
+- README 網站表、docs/README.md 引擎說明更新。
+- 測試 `tests/test_v047.py`（用假的網頁 JSON：代碼、圖集、最大圖、影片、回覆不算、壞 JSON、假網路下載）；
+  兩個舊測試補上 threads 引擎名稱、`opener.open`（開網址不是開檔案）。
+
+**還沒做完**
+- 真的 Threads 網頁結構只能在手機上確認（這邊沒有網路）；請使用者用同一個連結再試，失敗看 `✗ threads：` 的原因。
+
+## v0.4.6（2026-12-10）— 改回「多個檔案時取消不要的再存」｜狀態：已發佈
 
 **為什麼**：v0.4.4 改成全部直接存後，使用者發現沒辦法決定哪些不要；要的是「2 個以上時問我、全部先勾好，
 我取消不要的，其他直接存」。使用者在手機上把 Count / If Count > 1 / Choose from List（Select Multiple +
