@@ -335,10 +335,14 @@ def main():
     if sys.platform.startswith("win"):
         try:
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Yeep112.Magpie")  # 工作列用自己的圖示
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(desktop.APP_ID)  # 工作列用自己的圖示
             ctypes.windll.shcore.SetProcessDpiAwareness(1)                                   # 高解析度螢幕字不糊
         except Exception:
             pass
+        if not desktop.shortcuts_ok():
+            # 舊版建的捷徑沒有程式 ID（釘選到工作列會壞）或被刪掉了：在背景默默重建
+            threading.Thread(target=desktop.create_shortcuts, kwargs={"out": lambda *_: None},
+                             daemon=True).start()
     root = tk.Tk()
     App(root)
     root.mainloop()

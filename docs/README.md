@@ -57,6 +57,10 @@
   `engines/ytdlp.merge_parts` 自己用 ffmpeg 合成，失敗就改抓單一檔。
 - 檔案位置：`~/Documents/Magpie` = 「檔案」app 的 我的 iPhone › a-Shell › Magpie。
 
+## a-Shell 的指令列
+
+- **不支援 `&&`、`;` 這類把多個指令接在一起的寫法**（會被當成前一個指令的參數）。給使用者的安裝步驟要分成一行一個指令。
+
 ## 測試
 
 ```

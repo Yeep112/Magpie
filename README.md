@@ -14,9 +14,12 @@
 ## 安裝（第一次，約 5 分鐘）
 
 1. App Store 安裝 **a-Shell**（免費。注意不是 a-Shell mini，mini 沒有 Python）。
-2. 打開 a-Shell，貼上這一行、按 Enter：
+2. 打開 a-Shell，**分兩次**貼上、各按一次 Enter（a-Shell 不支援用 `&&` 把兩個指令接在一起）：
    ```
-   curl -L https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py -o install.py && python install.py
+   curl -L https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py -o install.py
+   ```
+   ```
+   python install.py
    ```
    會下載 Magpie、安裝下載引擎，最後顯示「安裝好了」。
 3. 照 [docs/捷徑設定.md](docs/捷徑設定.md) 建一個叫 **Magpie** 的捷徑（約 3 分鐘，只要做一次）。
@@ -102,6 +105,9 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
    第一次會安裝下載引擎（要網路，約 1 分鐘），並在**桌面和開始選單建立 Magpie 圖示**；之後直接點圖示打開就好。
 3. 複製網址 → 打開 Magpie（剪貼簿裡的網址會自動填好）→ 按 **下載**。
    檔案存在 **文件 › Magpie › downloads › 網站名稱**，按「開啟下載資料夾」就看得到。
+
+**釘選到工作列**：Magpie 開著的時候，在工作列的 Magpie 圖示按右鍵 →「釘選到工作列」。
+（或在開始選單找到 Magpie 按右鍵 →「釘選到工作列」。Windows 不讓程式自己釘選，要手動按一次。）
 
 視窗裡還有：畫質選擇、只要聲音、補下載離線連結、更新下載引擎、登入用 cookies 資料夾（電腦上可以直接把匯出的 cookies 存到這裡）。
 圖示不見了：在 `D:\Magpie` 開命令列打 `python run.py desktop` 重新建立。

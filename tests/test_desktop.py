@@ -93,6 +93,9 @@ class DesktopTest(TempHome):
         lnk.write_bytes(b"x")
         from magpie import jsonfile
         jsonfile.write(self.home / desktop.MARKER, {"shortcuts": [str(lnk)], "target": str(desktop.gui_python())})
+        self.assertFalse(desktop.shortcuts_ok())                    # v0.2.0 的舊捷徑（沒有程式 ID）：要重建
+        jsonfile.write(self.home / desktop.MARKER, {"shortcuts": [str(lnk)], "target": str(desktop.gui_python()),
+                                                    "version": desktop.MARKER_VERSION})
         self.assertTrue(desktop.shortcuts_ok())
         lnk.unlink()
         self.assertFalse(desktop.shortcuts_ok())                    # 圖示被刪掉：下次打開會重建
@@ -103,6 +106,25 @@ class DesktopTest(TempHome):
         with mock.patch("subprocess.run") as run:
             self.assertEqual(desktop.create_shortcuts(out=lambda *_: None), [])
             run.assert_not_called()
+
+    @unittest.skipUnless(sys.platform.startswith("win"), "只有 Windows 有捷徑檔（雲端 Windows 會跑）")
+    def test_real_shortcut_can_be_pinned(self):
+        """真的建一個捷徑（在暫存資料夾，不碰桌面）：圖示、參數、程式 ID 都要對，釘選到工作列才會正常。"""
+        import subprocess
+        folder = self.home / "lnk"
+        folder.mkdir()
+        msgs = []
+        made = desktop.create_shortcuts(out=msgs.append, folders=[folder], remember=False)
+        self.assertEqual(len(made), 1, msgs)
+        self.assertFalse(any("⚠" in m or "✗" in m for m in msgs), msgs)
+        self.assertFalse((self.home / desktop.MARKER).exists())      # 測試不記錄
+        ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK);"
+              "$s.TargetPath;$s.Arguments;$s.IconLocation")
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], env=dict(os.environ, LNK=made[0]),
+                             stdout=subprocess.PIPE, text=True).stdout.splitlines()
+        self.assertTrue(out[0].lower().endswith(("pythonw.exe", "python.exe")), out)
+        self.assertIn("run.py", out[1])
+        self.assertIn("magpie.ico", out[2])
 
     def test_launchers_present(self):
         bat = (ROOT / "Magpie.bat").read_bytes()
