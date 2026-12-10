@@ -15,8 +15,12 @@
 - 注意：使用者另外貼過一個 3bcfbbc9… 的連結，那是別人的「AIO Downloader」，不是 Magpie，不要放進 README。
 
 **還沒做完**
-- Instagram 圖集沒有 cookies 只抓到 1 張（使用者實測）；使用者想要：下載前先列出全部圖片選、Instagram 不用 cookies、
-  AIO Downloader 的畫面或通知樣子。待討論做法。
+- Instagram 圖集沒有 cookies 只抓到 1 張（使用者實測）：要放 cookies（README 有寫）。
+- 使用者看了 AIO Downloader 的捷徑（錄影）：它把網址送到 aiodownloader.io/shortcuts/v4.php，由伺服器決定動作、
+  很多網站由伺服器下載（所以不跳 a-Shell、IG 不用自己的 cookies），也會用 a-Shell。討論後**決定維持 A**
+  （全部在手機上下載）：不架伺服器（要錢、風險在使用者身上、違反「不執行遠端給的東西」）；也不做「捷徑先自己抓」的
+  快速模式（實際只幫得到 Pinterest 單張圖片，畫質較低或副檔名對不上會失敗，還要再手動加約 8 個動作）。
+- 多檔案選擇清單維持「2 個以上就問」（使用者決定）。
 - Choose from List 會不會顯示縮圖還不知道（要用真的多檔案貼文測）。
 
 ## v0.4.1（2026-12-10）— 多個檔案時選要存哪些、給朋友看的安裝教學、捷徑文件照實際畫面修正｜狀態：已發佈
