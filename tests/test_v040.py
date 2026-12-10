@@ -255,6 +255,34 @@ class ShortcutVersionTest(OnPhone):
         back.assert_not_called()
         self.assertFalse(shortcut.notice_file().exists())
 
+    def test_quiet_output_in_shortcut_mode(self):
+        """捷徑模式：a-Shell 畫面不顯示 yt-dlp 的英文提醒和引擎細節，但 logs/shortcut.log 有完整紀錄（每次覆蓋）。"""
+        from magpie import paths
+        shown = []
+        q = cli.ShortcutLog(show=shown.append)
+        for line in ("[1/1] YouTube：https://youtu.be/x", "  用 ytdlp 下載…",
+                     "  （提醒）[youtube] No supported JavaScript runtime could be found.",
+                     "  下載中 30%", "  ✓ 完成：1 個要存進照片", "    · 備註"):
+            q(line)
+        q.close()
+        self.assertEqual(shown, ["[1/1] YouTube：https://youtu.be/x", "  下載中 30%", "  ✓ 完成：1 個要存進照片"])
+        text = (paths.logs_dir() / "shortcut.log").read_text(encoding="utf-8")
+        self.assertIn("No supported JavaScript runtime", text)
+        self.assertIn("用 ytdlp 下載", text)
+        q2 = cli.ShortcutLog(show=shown.append)
+        q2("第二次")
+        q2.close()
+        text2 = (paths.logs_dir() / "shortcut.log").read_text(encoding="utf-8")
+        self.assertNotIn("JavaScript", text2)                   # 只留最近一次
+        self.assertIn("第二次", text2)
+
+    def test_grab_from_shortcut_prints_banner(self):
+        code, out, back, _ = self.grab(["https://youtu.be/x"], version=2)
+        self.assertIn("Magpie 下載中", out)
+        self.assertNotIn("用 ytdlp 下載", out)
+        from magpie import paths
+        self.assertIn("用 ytdlp 下載", (paths.logs_dir() / "shortcut.log").read_text(encoding="utf-8"))
+
     def test_main_parses_version(self):
         with mock.patch("magpie.cli.cmd_grab", return_value=0) as grab:
             cli.main(["--shortcut", "--shortcut-version", "2", "https://youtu.be/x"])

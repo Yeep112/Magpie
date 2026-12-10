@@ -10,6 +10,8 @@
 **做了什麼**
 - README「安裝」和「給其他人用」換成新連結 https://www.icloud.com/shortcuts/22902463ef684427858c2e100e02d617。
 - docs/捷徑設定.md：Choose from List 的結果變數實際叫 **Selected Item**（文件原本寫 Chosen Item）。
+- `cli.ShortcutLog`：捷徑模式 a-Shell 畫面只顯示簡短進度（隱藏 yt-dlp 的「（提醒）」英文警告、「用 xx 下載…」等細節），
+  每一行完整寫進 `logs/shortcut.log`（每次覆蓋，只留最近一次）。使用者要求。
 - 注意：使用者另外貼過一個 3bcfbbc9… 的連結，那是別人的「AIO Downloader」，不是 Magpie，不要放進 README。
 
 **還沒做完**

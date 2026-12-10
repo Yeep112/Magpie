@@ -20,6 +20,7 @@ import os
 import shlex
 import shutil
 import sys
+import time
 
 from . import __version__, config, core, history, media, network, notify, paths, queue, sites, updater
 from . import shortcut as ios_shortcut
@@ -44,11 +45,59 @@ def _open_url(url):
     return False
 
 
+# 捷徑模式在 a-Shell 畫面上不顯示的訊息（還是會完整記在 logs/shortcut.log）
+_QUIET_HIDE = ("（提醒）", "用 ", "展開短網址", "· ")             # 比對去掉開頭空白後的文字
+
+
+class ShortcutLog:
+    """捷徑模式的輸出：a-Shell 畫面只顯示簡短進度（跳過去時看起來乾淨），每一行都完整寫進 logs/shortcut.log
+    （只留最近一次，不會越來越大）。"""
+
+    def __init__(self, show=None, path=None):
+        self.show = show or _out
+        self.path = path or (paths.logs_dir() / "shortcut.log")
+        self._f = None
+        try:
+            self._f = open(self.path, "w", encoding="utf-8")
+            self._f.write(time.strftime("%Y-%m-%d %H:%M:%S") + f" Magpie v{__version__}\n")
+        except OSError:
+            self._f = None
+
+    def __call__(self, msg=""):
+        msg = str(msg)
+        if self._f:
+            try:
+                self._f.write(msg + "\n")
+                self._f.flush()
+            except OSError:
+                pass
+        if not msg.lstrip().startswith(_QUIET_HIDE):
+            self.show(msg)
+
+    def close(self):
+        if self._f:
+            self._f.close()
+            self._f = None
+
+
 def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None, out=None, cfg=None,
              shortcut_version=None):
     """下載。shortcut=True（從 iPhone 捷徑來）時，不管成功、失敗或出錯，最後一定跳回捷徑，捷徑才不會卡在「等待返回」。"""
-    out = out or _out
     version = ios_shortcut.version_of(shortcut, shortcut_version) if (shortcut or shortcut_version) else 0
+    quiet = None
+    if version and out is None and log is None:
+        quiet = ShortcutLog()
+        out = log = quiet
+        _out("Magpie 下載中…完成後會自動回到捷徑（詳細紀錄：Magpie/logs/shortcut.log）")
+    out = out or _out
+    try:
+        return _cmd_grab(texts, version, is_online, engines, log, out, cfg)
+    finally:
+        if quiet:
+            quiet.close()
+
+
+def _cmd_grab(texts, version, is_online, engines, log, out, cfg):
     stashed = 0
     if version:
         ios_shortcut.clear_notice()                     # 舊的結果不要被捷徑當成這次的
