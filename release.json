@@ -1,8 +1,8 @@
 {
-  "version": "0.4.7",
+  "version": "0.4.8",
   "date": "2026-12-10",
   "notes": [
-    "Threads 可以下載了：Magpie 自己讀貼文資料，圖集每一張取最大的圖、影片取影片（以前只抓得到預覽圖）",
-    "Threads 有些貼文要登入：在電腦登入 threads.com 匯出 cookies，放進 Magpie/cookies（檔名不用改）"
+    "Threads：沒有 threads.com 的 cookies 時，自動試用 Instagram 的 cookies（Threads 用 Instagram 帳號登入）",
+    "新指令 inspect：Threads 抓不到時，印出網頁摘要給開發者看（不印 cookies）"
   ]
 }

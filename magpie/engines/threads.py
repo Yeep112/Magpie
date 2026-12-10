@@ -84,31 +84,83 @@ def find_media(page_html, code):
     return []
 
 
-def _opener(cookiefile):
+def load_jar(cookiefile, as_threads=False):
+    """讀 cookies 檔。as_threads=True：Instagram 的 cookies 改成送給 threads.com / threads.net
+    （Threads 用 Instagram 帳號登入；沒有 threads 的 cookies 時試試看）。讀不了回傳 None。"""
+    jar = http.cookiejar.MozillaCookieJar()
+    try:
+        jar.load(str(cookiefile), ignore_discard=True, ignore_expires=True)
+    except (OSError, http.cookiejar.LoadError):
+        return None
+    if not as_threads:
+        return jar
+    out = http.cookiejar.CookieJar()
+    for c in jar:
+        if "instagram" not in c.domain:
+            continue
+        for dom in (".threads.com", ".threads.net"):
+            out.set_cookie(http.cookiejar.Cookie(
+                c.version, c.name, c.value, c.port, c.port_specified, dom, True, True, c.path,
+                c.path_specified, c.secure, c.expires, c.discard, c.comment, c.comment_url, {}))
+    return out
+
+
+def instagram_cookie_file(cfg=None):
+    """沒有 threads 的 cookies 時，用 Instagram 的（如果有放）。"""
+    from .. import config as _config, sites
+    from . import cookie_file_for
+    return cookie_file_for(sites.detect("https://www.instagram.com/"), cfg or _config.load())
+
+
+def _opener(cookiefile, borrowed=False):
     handlers = []
     if cookiefile:
-        jar = http.cookiejar.MozillaCookieJar()
-        try:
-            jar.load(str(cookiefile), ignore_discard=True, ignore_expires=True)
+        jar = load_jar(cookiefile, as_threads=borrowed)
+        if jar is not None:
             handlers.append(urllib.request.HTTPCookieProcessor(jar))
-        except (OSError, http.cookiejar.LoadError):
-            pass
     return urllib.request.build_opener(*handlers)
 
 
-def fetch_page(url, cookiefile=None, opener=None):
-    opener = opener or _opener(cookiefile)
+def fetch_page(url, cookiefile=None, opener=None, borrowed=False, with_url=False):
+    opener = opener or _opener(cookiefile, borrowed)
     req = urllib.request.Request(url, headers={"User-Agent": AGENTS[-1], "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8"})
     with opener.open(req, timeout=30) as r:
         raw = r.read(8 * 1024 * 1024)
-        return raw.decode(r.headers.get_content_charset() or "utf-8", errors="replace")
+        text = raw.decode(r.headers.get_content_charset() or "utf-8", errors="replace")
+        return (text, r.geturl()) if with_url else text
+
+
+def summarize_page(page, code, final_url=""):
+    """給 inspect 指令看的摘要：只有數字和有沒有出現某些字，不含 cookies 或網頁內容。"""
+    scripts = _SCRIPT.findall(page or "")
+    title = re.search(r"<title[^>]*>(.*?)</title>", page or "", re.S | re.I)
+    lines = [
+        f"網頁大小：{len(page or '')} 字",
+        f"最後的網址：{urlsplit(final_url).netloc}{urlsplit(final_url).path}" if final_url else "",
+        f"標題：{html.unescape(title.group(1)).strip()[:60]}" if title else "標題：（沒有）",
+        f"JSON 區塊：{len(scripts)} 個，其中有貼文代碼的：{sum(1 for s in scripts if code in s)} 個",
+        f"網頁裡出現貼文代碼：{(page or '').count(code)} 次",
+    ]
+    for key in ("image_versions2", "video_versions", "carousel_media", "\"code\"", "login", "og:image"):
+        lines.append(f"  {key}：{(page or '').count(key)} 次")
+    lines.append(f"找到的檔案：{len(find_media(page, code))} 個")
+    return [x for x in lines if x]
 
 
 def download(job, fetch=None, get_file=None):
     code = post_code(job.url)
     if not code:
         raise Unsupported("不是 Threads 的貼文網址（要有 /post/ 或 /t/）")
-    fetch = fetch or (lambda u: fetch_page(u, job.cookiefile))
+    if fetch is None:
+        cookie, borrowed = job.cookiefile, False
+        if not cookie:
+            cookie = instagram_cookie_file(job.cfg)
+            borrowed = bool(cookie)
+        if borrowed:
+            job.log("  （沒有 threads 的 cookies，試試看用 Instagram 的）")
+
+        def fetch(u):
+            return fetch_page(u, cookie, borrowed=borrowed)
     get_file = get_file or (lambda u, stem: fetch_file(u, AGENTS[-1], job.workdir, stem))
     try:
         page = fetch(job.url)

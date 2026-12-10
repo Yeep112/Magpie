@@ -97,6 +97,7 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 | `python $APP/run.py <網址>` | 直接下載（不經過捷徑） |
 | `python $APP/run.py queue` | 看離線時記下的連結；`queue run` 立刻補下載；`queue clear` 清掉 |
 | `python $APP/run.py doctor` | 檢查環境：下載引擎、ffmpeg、網路、cookies、Python 版本 |
+| `python $APP/run.py inspect <Threads 網址>` | Threads 抓不到時，印出網頁摘要給開發者看（不印 cookies；完整網頁只存在手機的 Magpie/logs/page.html） |
 | `python $APP/run.py history` | 最近下載紀錄（時間、網站、結果、檔案） |
 | `python $APP/run.py telegram <bot token>` | 下載完傳 Telegram 通知（見下面）；`telegram off` 關掉 |
 | `python $APP/run.py update` | 立刻更新 Magpie 和下載引擎（網站改版、突然抓不到時先試這個） |

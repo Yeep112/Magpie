@@ -4,6 +4,6 @@
 下載全部在你自己的裝置上做，不經過任何第三方下載網站。
 """
 
-__version__ = "0.4.7"
+__version__ = "0.4.8"
 APP_NAME = "Magpie"
 REPO = "Yeep112/Magpie"

@@ -8,6 +8,7 @@
   python $APP/run.py clean               清掉暫存（下載被中斷留下的）
   python $APP/run.py telegram <token>    下載完傳 Telegram 通知（off = 關掉）
   python $APP/run.py doctor              檢查環境（套件、ffmpeg、網路、cookies）
+  python $APP/run.py inspect <網址>      Threads 抓不到時：印出網頁摘要給開發者看
   python $APP/run.py update              更新 Magpie 和下載引擎
   python $APP/run.py setup               第一次安裝（install.py 會自動跑）
   python $APP/run.py version
@@ -259,6 +260,35 @@ def cmd_doctor(check_network=True):
     return 0
 
 
+def cmd_inspect(rest):
+    """抓 Threads 貼文的網頁，只印摘要（找不到圖片時給開發者看網頁長怎樣）；完整網頁存在 logs/page.html，不會上傳。"""
+    from .engines import cookie_file_for, threads
+    urls = [u for t in rest for u in sites.extract_urls(t)]
+    if not urls:
+        _out("用法：python run.py inspect <Threads 貼文網址>")
+        return 2
+    url = urls[0]
+    code = threads.post_code(url)
+    cfg = config.load()
+    site = sites.detect(url)
+    cookie, borrowed = cookie_file_for(site, cfg), False
+    if not cookie:
+        cookie = threads.instagram_cookie_file(cfg)
+        borrowed = bool(cookie)
+    _out(f"貼文代碼：{code or '（找不到）'}；cookies：{'Instagram 的（借用）' if borrowed else ('有' if cookie else '沒有')}")
+    try:
+        page, final = threads.fetch_page(url, cookie, borrowed=borrowed, with_url=True)
+    except Exception as e:
+        _out(f"✗ 打不開：{e}")
+        return 1
+    for line in threads.summarize_page(page, code, final):
+        _out(line)
+    path = paths.logs_dir() / "page.html"
+    path.write_text(page, encoding="utf-8")
+    _out(f"完整網頁存在 Magpie/logs/page.html（只在這台手機上；可能含你的帳號名稱，不要隨便分享）")
+    return 0
+
+
 def cmd_clean():
     """清掉所有暫存：下載暫存資料夾、壞掉的設定檔備份。不動下載好的檔案和待存照片（那個用 done）。"""
     n_tmp = core.cleanup_tmp(max_age=0)
@@ -369,6 +399,8 @@ def main(argv=None):
         return cmd_queue(rest[0] if rest else "list")
     if cmd == "config":
         return cmd_config(rest)
+    if cmd == "inspect":
+        return cmd_inspect(rest)
     if cmd == "doctor":
         return cmd_doctor(check_network="--offline" not in unknown)
     if cmd == "update":

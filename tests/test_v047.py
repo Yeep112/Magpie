@@ -84,5 +84,62 @@ class ThreadsDownloadTest(TempHome):
             threads.download(self.job("https://www.threads.com/@a"), fetch=lambda u: "", get_file=lambda u, s: None)
 
 
+COOKIES = ("# Netscape HTTP Cookie File\n"
+           "#HttpOnly_.instagram.com\tTRUE\t/\tTRUE\t2000000000\tsessionid\tSECRET\n"
+           ".instagram.com\tTRUE\t/\tTRUE\t2000000000\tcsrftoken\tTOKEN\n")
+
+
+class ThreadsCookieAndInspectTest(TempHome):
+    def test_instagram_cookies_rewritten_for_threads(self):
+        from magpie import paths
+        f = paths.cookies_dir() / "www.instagram.com_cookies.txt"
+        f.write_text(COOKIES, encoding="utf-8")
+        self.assertEqual(threads.instagram_cookie_file(), f)
+        jar = threads.load_jar(f, as_threads=True)
+        doms = sorted({c.domain for c in jar})
+        self.assertEqual(doms, [".threads.com", ".threads.net"])
+        self.assertIn("sessionid", {c.name for c in jar})
+        self.assertIsNone(threads.load_jar(paths.cookies_dir() / "missing.txt"))
+
+    def test_download_borrows_instagram_cookies(self):
+        from unittest import mock
+        from magpie import paths
+        (paths.cookies_dir() / "instagram.txt").write_text(COOKIES, encoding="utf-8")
+        seen = {}
+
+        def fake_fetch_page(url, cookiefile=None, opener=None, borrowed=False, with_url=False):
+            seen.update(cookie=cookiefile, borrowed=borrowed)
+            return page_with(POST)
+        url = "https://www.threads.com/@a/post/DguKzJok0eg"
+        job = Job(url=url, site=sites.detect(url), workdir=self.home, cfg=config.load(), log=lambda *_: None)
+
+        def get_file(u, stem):
+            p = Path(self.home) / (stem + ".jpg")
+            p.write_bytes(b"x")
+            return p
+        with mock.patch.object(threads, "fetch_page", fake_fetch_page):
+            threads.download(job, get_file=get_file)
+        self.assertTrue(seen["borrowed"])
+        self.assertEqual(seen["cookie"].name, "instagram.txt")
+
+    def test_inspect_prints_summary_only(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+        from magpie import cli, paths
+        (paths.cookies_dir() / "instagram.txt").write_text(COOKIES, encoding="utf-8")
+        page = "<title>Threads</title>" + page_with(POST)
+        with mock.patch.object(threads, "fetch_page", lambda *a, **k: (page, "https://www.threads.com/@a/post/DguKzJok0eg")):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = cli.main(["inspect", "https://www.threads.com/@a/post/DguKzJok0eg?xmt=1"])
+        out = buf.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("找到的檔案：2 個", out)
+        self.assertIn("Instagram 的（借用）", out)
+        self.assertNotIn("SECRET", out)
+        self.assertTrue((paths.logs_dir() / "page.html").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

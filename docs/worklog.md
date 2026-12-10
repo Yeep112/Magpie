@@ -2,7 +2,22 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.4.7（2026-12-10）— Threads 自己讀貼文資料｜狀態：已推 pending
+## v0.4.8（2026-12-10）— Threads 借用 Instagram cookies、inspect 指令｜狀態：已推 pending
+
+**為什麼**：v0.4.7 實測（https://www.threads.com/@…/post/DgwK7wXjzty）：「✗ threads：網頁裡找不到這篇貼文的圖片或影片」，
+只存到預覽圖。這邊沒有網路，看不到 Threads 實際給手機的網頁；使用者也希望 Instagram 的 cookies 能給 Threads 用。
+
+**做了什麼**
+- `engines/threads.py`：`load_jar(as_threads=True)` 把 Instagram 的 cookies 改成送給 .threads.com / .threads.net；
+  沒有 threads 的 cookies 時自動借用（畫面會說「試試看用 Instagram 的」）。`summarize_page()`：只算數字和關鍵字次數。
+- `run.py inspect <網址>`：抓網頁、印摘要（大小、最後網址、標題、JSON 區塊數、代碼出現次數、image_versions2 /
+  video_versions / carousel_media / login / og:image 次數、找到幾個檔案），完整網頁存 logs/page.html（只在手機上），不印 cookies。
+- README 指令表加 inspect；測試補在 tests/test_v047.py。
+
+**還沒做完**
+- 請使用者貼 inspect 的結果，照真的網頁結構修 threads 引擎。
+
+## v0.4.7（2026-12-10）— Threads 自己讀貼文資料｜狀態：已發佈
 
 **為什麼**：使用者測 Threads（https://www.threads.com/@…/post/DguKzJok0eg）：gallery-dl、yt-dlp 都說不支援，
 只存到預覽圖。在 a-Shell 查 `gallery_dl.extractor.find()` 對 threads.net 和 threads.com 都回傳 None：gallery-dl 沒有 Threads。
