@@ -14,6 +14,13 @@
 - 捷徑的「If there's no input: Continue」這次沒有把 CURRENT_VERSION 加到 3：Magpie 分不出捷徑是 Continue 還是 Get Clipboard，
   加了只會讓所有人被提醒重新加入；剪貼簿沒網址時一樣會更新，iCloud 捷徑連結也已經被忽略。
 - 測試：tests/test_v051.py（不連網、不跑 pip；update 都 patch 掉）。
+- 使用者嫌「更新要等 pip 跑完 yt-dlp、gallery-dl」：`updater` 新增 engine_state.json（last_upgrade、last_failure_upgrade）。
+  - `upgrade_engines()` 成功就記 last_upgrade，並 `forget_engine_modules()`（從 sys.modules 拿掉 yt_dlp、gallery_dl，同一次執行接著下載用新版）。
+  - `maybe_upgrade_engines()`：7 天以上沒更新才跑 pip。直接按捷徑、`maybe_auto_update`（程式有新版時）都改用它；`run.py update`、電腦版按鈕、setup 照舊每次都更新。
+  - 通知用 `engine_status_line()`：已更新 / 更新失敗 / 「下載引擎 N 天前更新過，這次不用等」。
+  - 下載失敗（status failed，不含要登入、離線）而且有網路、用真的引擎（engines is None）、一天內沒試過 → 印「先更新下載引擎再試一次」，
+    更新成功就重新 `core.grab` 一次，成功的話加「ℹ 更新下載引擎後重試成功」。測試用假引擎時不會跑 pip。
+  - 測試：tests/test_v051_engines.py。
 
 ## v0.5.0（2026-12-10）— 貼文日期、重複下載提醒、cookies 過期 Telegram 提醒、Magpie 相簿｜狀態：已推 pending
 

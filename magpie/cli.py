@@ -129,10 +129,10 @@ def _update_from_shortcut(version, out):
     out("沒有分享網址：檢查 Magpie 和下載引擎有沒有新版…")
     updated, msg = updater.update_app(log=out)
     out(msg)
-    engines_ok = updater.upgrade_engines(log=out)
+    engines_ok = updater.maybe_upgrade_engines(log=out)    # pip 比較久：一週一次（下載失敗時會另外馬上更新）
     updater.mark_checked()
     lines = [("⇪ " if updated else "✓ ") + msg.splitlines()[0].rstrip("：:"),
-             "✓ 下載引擎已更新" if engines_ok else "✗ 下載引擎更新失敗（之後會再試）",
+             updater.engine_status_line(engines_ok),
              ios_shortcut.shortcut_status_line(version)]     # 讀硬碟上的新版程式：剛更新也知道捷徑要不要重新加入
     for line in lines[2:]:
         out(line)
@@ -199,6 +199,14 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
         site = sites.detect(url)
         out(f"[{i}/{len(work)}] {site.label}：{url}")
         res = core.grab(url, cfg, engines=engines, is_online=lambda: online, log=log)
+        if res.status == "failed" and online and engines is None and updater.failure_upgrade_allowed():
+            # 下載失敗：網站常常改版，先更新下載引擎再試一次（一天最多一次；測試用假引擎時不會跑）
+            out("  ✗ 下載失敗，先更新下載引擎（yt-dlp、gallery-dl）再試一次…")
+            updater.mark_failure_upgrade()
+            if updater.upgrade_engines(log=out):
+                res = core.grab(url, cfg, engines=None, is_online=lambda: online, log=log)
+                if res.ok:
+                    res.notes.append("ℹ 更新下載引擎後重試成功")
         if res.ok and cfg.get("skip_duplicates", True) and url not in forced:
             _drop_same_files(res, known, out)
         if res.ok or res.status == "duplicate":

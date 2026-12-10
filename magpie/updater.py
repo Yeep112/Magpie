@@ -23,6 +23,10 @@ RELEASE_URL = f"https://raw.githubusercontent.com/{REPO}/main/release.json"
 STATE_FILE = "update_state.json"
 CHECK_EVERY = 24 * 3600
 ENGINE_PACKAGES = ("yt-dlp", "gallery-dl")
+ENGINE_STATE_FILE = "engine_state.json"
+ENGINE_EVERY = 7 * 24 * 3600            # 下載引擎（pip）比較久：平常一週才更新一次
+FAILURE_UPGRADE_EVERY = 24 * 3600       # 下載失敗時馬上更新引擎再試：一天最多一次（網站真的壞掉時不要每次都等 pip）
+ENGINE_MODULES = ("yt_dlp", "gallery_dl")
 
 
 def parse_version(v):
@@ -133,12 +137,76 @@ def upgrade_engines(log=print):
     log(f"更新下載引擎（{pkgs}）…")
     if paths.is_ios():
         # a-Shell：pip 是內建指令，要透過 os.system 叫它
-        return os.system(f"pip install --upgrade {pkgs}") == 0
-    cmd = [sys.executable, "-m", "pip", "install", "--upgrade", *ENGINE_PACKAGES]
-    try:
-        return subprocess.run(cmd).returncode == 0
-    except OSError:
-        return False
+        ok = os.system(f"pip install --upgrade {pkgs}") == 0
+    else:
+        cmd = [sys.executable, "-m", "pip", "install", "--upgrade", *ENGINE_PACKAGES]
+        try:
+            ok = subprocess.run(cmd).returncode == 0
+        except OSError:
+            ok = False
+    if ok:
+        _write_engine_state(last_upgrade=time.time())
+        forget_engine_modules()                  # 同一次執行接著下載時，用的是剛裝好的新版
+    return ok
+
+
+def forget_engine_modules():
+    """把已經載入的 yt_dlp、gallery_dl 從記憶體拿掉，下次 import 會讀新裝的版本（引擎都在函式裡 import）。"""
+    for name in list(sys.modules):
+        if name.split(".")[0] in ENGINE_MODULES:
+            del sys.modules[name]
+
+
+def _engine_state():
+    state = jsonfile.read(paths.home() / ENGINE_STATE_FILE, {})
+    return state if isinstance(state, dict) else {}
+
+
+def _write_engine_state(**values):
+    state = _engine_state()
+    state.update(values)
+    jsonfile.write(paths.home() / ENGINE_STATE_FILE, state)
+
+
+def engine_age(now=None):
+    """下載引擎多久沒更新了（秒）；從來沒更新過是 None。"""
+    last = float(_engine_state().get("last_upgrade") or 0)
+    if not last:
+        return None
+    return (time.time() if now is None else now) - last
+
+
+def engines_due(now=None):
+    age = engine_age(now)
+    return age is None or age >= ENGINE_EVERY
+
+
+def maybe_upgrade_engines(log=print, now=None):
+    """一週以上沒更新才更新下載引擎。回傳 True（更新好）、False（更新失敗）或 None（還不用更新）。"""
+    if not engines_due(now):
+        return None
+    return upgrade_engines(log=log)
+
+
+def failure_upgrade_allowed(now=None):
+    last = float(_engine_state().get("last_failure_upgrade") or 0)
+    return (time.time() if now is None else now) - last >= FAILURE_UPGRADE_EVERY
+
+
+def mark_failure_upgrade(now=None):
+    _write_engine_state(last_failure_upgrade=time.time() if now is None else now)
+
+
+def engine_status_line(result, now=None):
+    """給捷徑通知的一行：下載引擎這次有沒有更新。"""
+    if result is True:
+        return "✓ 下載引擎已更新"
+    if result is False:
+        return "✗ 下載引擎更新失敗（下次再試）"
+    age = engine_age(now) or 0
+    days = int(age // 86400)
+    when = "今天" if days == 0 else f"{days} 天前"
+    return f"· 下載引擎{when}更新過，這次不用等（每 7 天或下載失敗時才更新）"
 
 
 def _state_path():
@@ -174,6 +242,6 @@ def maybe_auto_update(cfg, is_online, log=print, fetch=_fetch, root=None):
     mark_checked()
     updated, msg = update_app(log=lambda *_: None, fetch=fetch, root=root)
     if updated:
-        upgrade_engines(log=lambda *_: None)
+        maybe_upgrade_engines(log=lambda *_: None)     # 程式更新了才順便看引擎，而且一週一次就好
         return msg
     return None
