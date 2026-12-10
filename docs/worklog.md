@@ -2,7 +2,21 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.4.5（2026-12-10）— 換上「全部直接存」的捷徑連結｜狀態：已推 pending
+## v0.4.6（2026-12-10）— 改回「多個檔案時取消不要的再存」｜狀態：已推 pending
+
+**為什麼**：v0.4.4 改成全部直接存後，使用者發現沒辦法決定哪些不要；要的是「2 個以上時問我、全部先勾好，
+我取消不要的，其他直接存」。使用者在手機上把 Count / If Count > 1 / Choose from List（Select Multiple +
+Select All Initially）/ Save Selected Item 加回去（錄影檢查排列正確），重新分享。
+
+**做了什麼**
+- README 兩處連結換成 https://www.icloud.com/shortcuts/46bd82ab02ba4faea74fe2af42007da0；「使用」「第一次使用」改回有清單的說法。
+- docs/捷徑設定.md：「做好的樣子」、表格、C2 改回選擇清單（強調 Select All Initially：全部先勾好，取消不要的）。
+- 測試檢查文件包含 Choose from List、Select All Initially、Count。Magpie 程式不用改（stash_inbox 會處理沒存的）。
+
+**還沒做完**
+- 使用者還沒回報選擇清單有沒有縮圖。
+
+## v0.4.5（2026-12-10）— 換上「全部直接存」的捷徑連結｜狀態：已發佈
 
 - 使用者在手機上拿掉選擇清單（截圖確認：If has any value → Save Get Contents of Folder → rm），重新分享。
 - README「安裝」和「給其他人用」換成 https://www.icloud.com/shortcuts/635bc65fc493446793ff5e2cd3224828。

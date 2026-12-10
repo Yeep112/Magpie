@@ -5,8 +5,8 @@
   不在就從 GitHub 下載 install.py 安裝（只有第一次、而且要有網路），裝好接著下載。
 - 指令會帶 --shortcut-version，Magpie 發現捷徑比較舊時提醒使用者重新加入新的捷徑。
 - 下載完把一兩行結果寫進 Magpie/notice.txt，捷徑用 a-Shell 在背景 cat 出來、顯示成通知。
-- 不管幾個檔案，捷徑都全部直接存進照片（v0.4.1 試過選擇清單，使用者決定拿掉）。
-  沒存成功留在 inbox 的，下次開始前由 core.stash_inbox() 移到 downloads/未存進照片，不會被一起存進照片。
+- 檔案 2 個以上時，捷徑用「Choose from List」（Select Multiple + Select All Initially）讓使用者取消不要的，其他直接存。
+  沒存的（取消勾選、按了取消、存失敗）留在 inbox，下次開始前由 core.stash_inbox() 移到 downloads/未存進照片。
 
 這裡只用標準函式庫，也不會依照網站或伺服器的回應做任何事（連結都是寫死在程式裡的）。
 """

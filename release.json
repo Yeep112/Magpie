@@ -1,8 +1,9 @@
 {
-  "version": "0.4.5",
+  "version": "0.4.6",
   "date": "2026-12-10",
   "notes": [
-    "新的 iPhone 捷徑連結（不管幾個檔案都直接存進照片）：https://www.icloud.com/shortcuts/635bc65fc493446793ff5e2cd3224828",
+    "新的 iPhone 捷徑：2 個以上檔案時跳出清單，全部已打勾，取消不要的、按完成，其他直接存進照片",
+    "捷徑連結：https://www.icloud.com/shortcuts/46bd82ab02ba4faea74fe2af42007da0",
     "用舊捷徑的人：刪掉舊的、加入這個新的"
   ]
 }

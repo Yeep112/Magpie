@@ -76,7 +76,8 @@ class ShortcutCommandTest(unittest.TestCase):
         self.assertIn(shortcut.CLEAN_COMMAND, text)
         self.assertIn(shortcut.NOTICE_COMMAND, text)
         self.assertIn(f"第 {shortcut.CURRENT_VERSION} 版", text)
-        for must in ("Keep going after an error", "output", "Select Variable", "直接存"):
+        for must in ("Keep going after an error", "output", "Select Variable", "Choose from List",
+                     "Select Multiple", "Select All Initially", "Count"):
             self.assertIn(must, text)
         self.assertNotIn("Shell Result", text)                # a-Shell 的結果變數實際叫 output
 
