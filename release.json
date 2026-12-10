@@ -6,6 +6,7 @@
     "同一個連結下載過就不再存，通知會說「之前下載過了」；3 分鐘內再分享一次會重新下載（設定 skip_duplicates）",
     "cookies 快過期、過期或沒登入時，用 Telegram 提醒你重新匯出（有設 Telegram 的話）",
     "電腦版：可以一直按「貼上」把很多網址接在一起，一次全部下載",
-    "捷徑說明加上「存到 Magpie 相簿」的步驟"
+    "捷徑說明加上「存到 Magpie 相簿」的步驟",
+    "新的 iPhone 捷徑連結（存到 Magpie 相簿，加入時會問相簿）：https://www.icloud.com/shortcuts/e5d8f44464124607af885c62ed593ee0"
   ]
 }
