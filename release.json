@@ -2,7 +2,9 @@
   "version": "0.4.1",
   "date": "2026-12-10",
   "notes": [
-    "新的 iPhone 捷徑（第 2 版）連結放上 README：https://www.icloud.com/shortcuts/9ec2fd4c30be4594ba483370c3604058",
-    "用舊捷徑的人：刪掉舊的、加入這個新的，之後沒裝 Magpie 也會自動安裝，通知會顯示下載結果"
+    "一次有好幾個檔案（例如 IG 圖集）時，捷徑會讓你勾要存哪些（要用最新的捷徑）",
+    "在清單按取消的檔案不會被下次一起存進照片，會移到 檔案 › a-Shell › Magpie › downloads › 未存進照片",
+    "README 加上給朋友看的 iPhone 安裝教學，直接傳 GitHub 網址就好",
+    "捷徑設定說明照實際畫面修正（output 變數、藍色資料夾圖示、長按選變數）"
   ]
 }

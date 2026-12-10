@@ -76,12 +76,19 @@ class ShortcutCommandTest(unittest.TestCase):
         self.assertIn(shortcut.CLEAN_COMMAND, text)
         self.assertIn(shortcut.NOTICE_COMMAND, text)
         self.assertIn(f"第 {shortcut.CURRENT_VERSION} 版", text)
+        for must in ("Choose from List", "Select Multiple", "Count", "Keep going after an error", "output", "Select Variable"):
+            self.assertIn(must, text)
+        self.assertNotIn("Shell Result", text)                # a-Shell 的結果變數實際叫 output
 
     def test_readme_explains_shortcut_and_update_page(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("## 安裝", text)                           # UPDATE_PAGE 指到這一段
         self.assertTrue(shortcut.UPDATE_PAGE.endswith("#安裝"))
         self.assertIn("自動安裝", text)
+        guide = text[text.index("## 給其他人用"):text.index("## 怎麼更新")]
+        self.assertIn("iPhone 第一次使用", guide)                # 給別人看的安裝教學
+        self.assertIn("a-Shell", guide)
+        self.assertRegex(guide, r"https://www\.icloud\.com/shortcuts/[0-9a-f]{32}")
 
     def test_bootstrap_runs_installed_magpie_offline(self):
         """已經裝好時，指令直接跑手機上的 run.py（不連網）。"""
@@ -221,6 +228,27 @@ class ShortcutVersionTest(OnPhone):
             with self.assertRaises(KeyboardInterrupt):
                 self.grab(["https://youtu.be/x"], version=2)
         self.assertFalse(shortcut.notice_file().exists())
+
+    def test_leftovers_are_moved_aside_not_saved_again(self):
+        """上次在選擇清單按了取消、留在 inbox 的檔案：下次開始前移到 downloads/未存進照片，不會被一起存進照片。"""
+        from magpie import core, paths
+        (paths.inbox() / "old1.jpg").write_bytes(b"x")
+        (paths.inbox() / "old2.jpg").write_bytes(b"y")
+        code, out, back, _ = self.grab(["https://youtu.be/x"], version=2)
+        left = sorted(p.name for p in (paths.downloads() / core.LEFTOVER_DIR).iterdir())
+        self.assertEqual(left, ["old1.jpg", "old2.jpg"])
+        inbox = [p.name for p in paths.inbox().iterdir()]
+        self.assertEqual(len(inbox), 1)                         # 只剩這次下載的
+        self.assertNotIn("old1.jpg", inbox)
+        self.assertIn("✓ 存進照片：1 個檔案", self.notice())
+        self.assertIn("未存進照片", self.notice())
+        self.assertIn("2 個", self.notice())
+
+    def test_leftovers_untouched_outside_shortcut(self):
+        from magpie import paths
+        (paths.inbox() / "old.jpg").write_bytes(b"x")
+        self.grab(["https://youtu.be/x"])                      # 電腦或直接打指令：不動 inbox 裡原本的
+        self.assertTrue((paths.inbox() / "old.jpg").exists())
 
     def test_not_from_shortcut_writes_nothing(self):
         code, out, back, _ = self.grab(["https://youtu.be/x"])

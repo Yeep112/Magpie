@@ -49,10 +49,14 @@ def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None, out=
     """下載。shortcut=True（從 iPhone 捷徑來）時，不管成功、失敗或出錯，最後一定跳回捷徑，捷徑才不會卡在「等待返回」。"""
     out = out or _out
     version = ios_shortcut.version_of(shortcut, shortcut_version) if (shortcut or shortcut_version) else 0
+    stashed = 0
     if version:
         ios_shortcut.clear_notice()                     # 舊的結果不要被捷徑當成這次的
+        stashed = core.stash_inbox()                    # 上次沒存的不要混進這次
+        if stashed:
+            out(f"上次沒存進照片的 {stashed} 個檔案移到 Magpie/downloads/{core.LEFTOVER_DIR}")
     try:
-        return _grab(texts, version, is_online, engines, log or out, out, cfg)
+        return _grab(texts, version, is_online, engines, log or out, out, cfg, stashed)
     except Exception as e:
         if version:
             ios_shortcut.write_notice(f"✗ Magpie 出錯：{type(e).__name__}: {str(e)[:150]}")
@@ -63,7 +67,7 @@ def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None, out=
             _open_url("shortcuts://")                # 回到捷徑，讓它接著把檔案存進照片
 
 
-def _grab(texts, version, is_online, engines, log, out, cfg):
+def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
     is_online = is_online or network.online
     cfg = cfg if cfg is not None else config.load()
     urls = []
@@ -114,7 +118,7 @@ def _grab(texts, version, is_online, engines, log, out, cfg):
     if n_inbox:
         out(f"→ {n_inbox} 個檔案在 Magpie/inbox，等捷徑存進照片")
     if version:
-        ios_shortcut.write_notice(ios_shortcut.summarize(results, n_inbox, version))
+        ios_shortcut.write_notice(ios_shortcut.summarize(results, n_inbox, version, stashed=stashed))
     failed = [r for r in results if r.status in ("failed", "need_login") and r.url in urls]
     return 1 if failed else 0
 

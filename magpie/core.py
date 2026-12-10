@@ -221,6 +221,23 @@ def write_last_run(results, path=None):
     return data
 
 
+LEFTOVER_DIR = "未存進照片"
+
+
+def stash_inbox():
+    """捷徑開始新的一次下載前，把待存區裡上次沒存進照片的檔案（例如在選擇清單按了取消）
+    移到 downloads/未存進照片，免得下次被一起存進照片；不刪掉，使用者還能在「檔案」app 找到。回傳移了幾個。"""
+    inbox = paths.inbox()
+    left = [p for p in sorted(inbox.iterdir()) if p.is_file()]
+    if not left:
+        return 0
+    dest_dir = paths.downloads() / LEFTOVER_DIR
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for p in left:
+        shutil.move(str(p), str(media.unique_path(dest_dir, p.name)))
+    return len(left)
+
+
 def finish_inbox(cfg=None):
     """照片已經存好之後清空待存區（捷徑裡是用 a-Shell 的 rm 做同樣的事；這個給手動 / 電腦用）。回傳刪了幾個。"""
     n = 0

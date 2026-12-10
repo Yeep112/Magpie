@@ -2,21 +2,29 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.4.1（2026-12-10）— 第 2 版捷徑的 iCloud 連結｜狀態：已推 pending
+## v0.4.1（2026-12-10）— 多個檔案時選要存哪些、給朋友看的安裝教學、捷徑文件照實際畫面修正｜狀態：已推 pending
 
 **為什麼**：使用者照 docs/捷徑設定.md 在手機上把捷徑改成第 2 版，實測成功（YouTube 分享 → a-Shell 下載 → 回到捷徑 →
-存進照片 → 通知「✓ 存進照片：1 個檔案」），重新分享了 iCloud 連結。
+存進照片 → 通知「✓ 存進照片：1 個檔案」）。接著要求：很多檔案時讓使用者選要下載哪些；安裝教學寫進 README，
+直接傳 GitHub 網址給別人；文件裡和實際畫面不同的地方修正（使用者同意了）。
 
 **做了什麼**
-- README「安裝」第 2 步換成新連結 https://www.icloud.com/shortcuts/9ec2fd4c30be4594ba483370c3604058，拿掉第 1 版連結。
-- 版本號 0.4.1（__init__.py、release.json、Info.plist）。
+- 選要存哪些：做在捷徑裡（Count → If Count > 1 → Choose from List，Select Multiple + Select All Initially →
+  Save Chosen Item；1 個檔案直接存）。檔案都已經下載好才選：下載前先選要 Magpie 和捷徑來回兩次，捷徑做不到；
+  圖集下載很快，先下載再選比較實際。
+- `core.stash_inbox()`：從捷徑來的每次下載開始前，把 inbox 裡上次沒存的（按了取消、或存照片失敗）移到
+  `downloads/未存進照片`（不刪），通知會說移了幾個。不是從捷徑來的（電腦、直接打指令）不動 inbox。
+- `docs/捷徑設定.md`：變數叫 output（不是 Shell Result）；Get File from Folder 要選藍色資料夾圖示（不是黃色 a-Shell 的）；
+  選變數用「長按 → Select Variable」；最後的 cat 打開 Keep going after an error；新增 C2「很多檔案時選要存哪些」；
+  E 加「iCloud 連結是快照，改了要重新分享」。
+- README：「給其他人用」加 iPhone 第一次使用的完整教學（含捷徑連結、選 a-Shell 資料夾、自動安裝、常見狀況）；
+  「使用」「暫存檔和清理」加多檔案選擇和「未存進照片」；安裝第 2 步換成第 2 版捷徑連結 9ec2fd4c…（拿掉第 1 版連結）。
+- 測試：leftover 移走、非捷徑不動 inbox、文件包含新步驟且沒有 Shell Result、README 有教學和 iCloud 連結。
+- 捷徑版本維持 2（只有使用者自己有第 2 版，改完重新分享即可）。
 
-**實際操作時發現和文件不同的地方（使用者還沒同意改文件，先記下來）**
-- a-Shell Execute Command 的結果變數叫 **output**（文件寫 Shell Result）。
-- 「Get File」搜尋結果有兩個：要選藍色資料夾圖示的 Get File from Folder，不是黃色螺旋 a-Shell 的。
-- 選 File 變數：長按資料夾欄位 → Select Variable → 點「Get file from a-Shell」下面的 File。
-- 最後的 cat 動作建議打開 Keep going after an error。
-- D（Import Question）使用者是否設定成功還不知道。
+**還沒做完**
+- 使用者要在手機上加 C2 的動作、做 D（Import Question），再重新分享；README 換上新的連結。
+- Choose from List 會不會顯示照片縮圖，要在手機上看。
 
 ## v0.4.0（2026-12-10）— 捷徑第 2 版：自己安裝 Magpie、版本提醒、通知顯示結果｜狀態：已發佈
 

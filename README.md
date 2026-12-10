@@ -33,7 +33,9 @@
 ## 使用
 
 在 Instagram / YouTube / Pinterest… 按「分享」→ 選 **Magpie**。
-會跳到 a-Shell 下載，完成後自動回到捷徑，把照片和影片存進「照片」。
+會跳到 a-Shell 下載，完成後自動回到捷徑，把照片和影片存進「照片」，最後通知顯示結果。
+一次有好幾個檔案（例如 Instagram 圖集）時會跳出清單，勾要存哪些（預設全勾）；按取消就都不存，
+那些檔案下次會移到「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads › 未存進照片**。
 
 存不進照片的格式（例如只有聲音的 m4a、webm 影片）會放在「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads**。
 
@@ -113,15 +115,33 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 
 分享這個網頁給對方就好：**https://github.com/Yeep112/Magpie**。更新都由開發者發佈，大家自動拿到同一個版本。
 
-- **iPhone**：照上面「安裝」：App Store 裝 a-Shell 並打開一次 → 點 iCloud 連結加入捷徑 → 分享任何東西給 Magpie，第一次會自動安裝。
-  也可以直接在手機上把捷徑分享給對方（捷徑 → 分享 → 拷貝 iCloud 連結），對方一樣要先裝 a-Shell。
-- **Windows / Mac 電腦（不需要 GitHub 帳號）**：
-  1. 下載 **https://github.com/Yeep112/Magpie/archive/refs/heads/main.zip**，解壓縮到一個固定的位置（例如 文件 或 D 槽，**不要放在「下載」之後又移動**）。
-  2. Windows：雙擊 `Magpie.bat`（第一次會安裝下載引擎、在桌面建立 Magpie 圖示）。Mac：在 `Magpie.app` 上按右鍵 →「打開」。
-  3. 之後點桌面圖示就好。Magpie 每天會自己檢查新版，更新完會提示「關掉再打開」。
-- 需要先裝好 Python（Windows 建議 python.org 或 Anaconda）。
-- 每個人用自己的 cookies 登入、資料都在自己的裝置上，不會傳給開發者。
-- 使用前請看 [免責聲明](#免責聲明)。
+### iPhone 第一次使用（約 3 分鐘，不用打任何指令）
+
+1. App Store 下載 **a-Shell**（免費；注意**不是 a-Shell mini**），**打開一次**再關掉。
+   （Magpie 是在你自己的手機上用 a-Shell 下載的，所以一定要裝；捷徑本身不會下載。）
+2. 在 iPhone 打開捷徑連結 → 按 **加入捷徑**：
+   https://www.icloud.com/shortcuts/9ec2fd4c30be4594ba483370c3604058
+3. 問你選資料夾時：點 **瀏覽** → **我的 iPhone** → 點一下 **a-Shell**（不要點進去）→ 右上角 **打開**。
+4. 到 YouTube 隨便一支影片按 **分享** → 選 **Magpie**。
+   分享選單沒看到 Magpie：往下滑點「編輯動作」把它加進來。
+5. 第一次會跳到 a-Shell **自動安裝**（要有網路，約 1～2 分鐘），裝好接著下載。
+6. 跳出的「允許…？」（a-Shell、照片、檔案）都按 **允許**。
+7. 看到通知「✓ 存進照片」就完成了。之後在任何 app 按分享 → Magpie 就會存進照片；有好幾張圖時會讓你勾要存哪些。
+
+常見狀況：
+- 沒有問資料夾：打開「捷徑」app → Magpie 右上角「⋯」→ 點「Get file from」那一步的資料夾，照第 3 步選 a-Shell。
+- 通知說「第一次使用要有網路」：連上網路再分享一次；剛剛的連結已經記下來，裝好會自動補下載。
+- Instagram、Weverse 抓不到、出現「🔒 需要登入」：要放登入用的 cookies，見上面「需要登入的網站」。
+- 開發者也可以直接在手機上把捷徑分享給你（捷徑 → 分享 → 拷貝 iCloud 連結），步驟一樣。
+
+### Windows / Mac 電腦（不需要 GitHub 帳號）
+
+1. 先裝好 Python（Windows 建議 python.org 或 Anaconda）。
+2. 下載 **https://github.com/Yeep112/Magpie/archive/refs/heads/main.zip**，解壓縮到一個固定的位置（例如 文件 或 D 槽，**不要放在「下載」之後又移動**）。
+3. Windows：雙擊 `Magpie.bat`（第一次會安裝下載引擎、在桌面建立 Magpie 圖示）。Mac：在 `Magpie.app` 上按右鍵 →「打開」。
+4. 之後點桌面圖示就好。Magpie 每天會自己檢查新版，更新完會提示「關掉再打開」。
+
+每個人用自己的 cookies 登入，資料都在自己的裝置上，不會傳給開發者。使用前請看 [免責聲明](#免責聲明)。
 
 ## 怎麼更新
 
@@ -140,6 +160,7 @@ Magpie 自己會清，不會越用越肥：
 - **下載暫存**（`Magpie/tmp`）：每次下載完就刪掉；下載被中斷留下的（例如 iPhone 把 a-Shell 關掉），下次下載時自動清掉超過 1 小時的。
 - **待存照片**（`Magpie/inbox`）：捷徑存進照片後立刻清空（捷徑裡的 `rm`）。
 - **給捷徑的結果**（`Magpie/notice.txt`）：只有一兩行字，每次下載都換成新的。
+- **沒存進照片的**（在清單按了取消、或存照片失敗）：下次下載前移到 `Magpie/downloads/未存進照片`，不會刪，自己決定要不要留。
 - **最近下載**只留 300 筆、**離線佇列**成功就拿掉。
 - 想手動全部清掉：`python ~/Documents/Magpie/app/run.py clean`（不會動下載好的檔案）。
 
