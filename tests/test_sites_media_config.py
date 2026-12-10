@@ -54,7 +54,7 @@ class SitesTest(unittest.TestCase):
         for s in sites.SITES + (sites.OTHER,):
             self.assertTrue(s.engines, s.key)
             for e in s.engines:
-                self.assertIn(e, ("ytdlp", "gallerydl", "threads", "ogmeta"))
+                self.assertIn(e, ("ytdlp", "gallerydl", "threads", "weverse", "ogmeta"))
 
 
 class MediaTest(TempHome):

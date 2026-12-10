@@ -38,6 +38,12 @@
   inspect 多數一個 `\"code\"`（包在字串裡的）次數。
 - 使用者決定**不存相簿，改回 Recents**：docs C3 改成「不用做／怎麼改回」，「做好的樣子」改回 Recents，README 拿掉「問相簿」；
   使用者改回 Recents、刪掉相簿問題後重新分享：README 兩處換成 https://www.icloud.com/shortcuts/8051d89f73ff4e248361278b94579428。
+- Weverse（使用者測 https://weverse.io/hearts2hearts/artist/4-244650612）：gallery-dl 沒有 Weverse（extractors() 查無），
+  yt-dlp 不支援貼文網址（它的 Weverse 只有 live / media / moment；`dir(yt_dlp.extractor)` 查不到是因為 lazy 載入，不代表沒有）。
+  新增 `engines/weverse.py`：用 yt-dlp 的 WeverseBaseIE（`ydl.get_info_extractor("Weverse")`、`initialize()` 從 cookies 拿
+  we2_access_token、`_call_api()` 簽名）呼叫 `/post/v1.0/post-<ID>?fieldSet=postV1`，下載 attachment.photo、日期用 publishedAt（毫秒）。
+  沒有 cookies 直接 NeedLogin；401/403 → cookies 過期；貼文裡的影片先不支援（附註）。這是 yt-dlp 的內部方法，yt-dlp 改版可能要跟著改。
+  Weverse 引擎排第一，直播 / 影片網址（沒有 /artist/ /fanpost/）交給 yt-dlp。測試 tests/test_v050_weverse.py（不連網）。
 - 資料夾的 Import Question（Get File from Folder 的 Folder）：使用者在「Choose a Parameter」清單往下時清單自己關掉
   （可能是往下拉關掉了 sheet，也可能這個欄位不能當問題），不確定有沒有加成；README 保留「沒有問資料夾就自己選一次」。
 - 照片 app 是否照 EXIF / creation_time 排序要在手機上確認。

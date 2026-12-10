@@ -55,7 +55,7 @@
 | Pinterest | ✓ | 圖片、GIF 原檔、影片；Pinterest app 和網頁都可以（app 分享的 pin.it 短網址會自動展開） |
 | X（Twitter） | ✓ | 有些貼文要 cookies |
 | TikTok | ✓ | |
-| Weverse | △ | **幾乎都要登入**（放 cookies） |
+| Weverse | △ | 藝人貼文、粉絲貼文的照片（Magpie 借用 yt-dlp 的 Weverse 登入讀貼文）；直播、影片交給 yt-dlp；**一定要 weverse.io 的 cookies** |
 | Threads | △ | Magpie 自己讀貼文資料（下載引擎不支援 Threads）；圖集、影片都抓；有些貼文要 threads.com 的 cookies |
 | 其他網站 | △ | yt-dlp 支援的上千個網站多半可以 |
 

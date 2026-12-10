@@ -24,7 +24,7 @@
 | `magpie/cli.py` | 命令列：下載、done、queue、config、doctor、update、setup |
 | `magpie/core.py` | 一個網址的完整流程、檔案放哪裡、last_run.json |
 | `magpie/sites.py` | 網址判斷、每個網站的引擎順序、登入提示 |
-| `magpie/engines/` | 下載引擎：`ytdlp`（影片）、`gallerydl`（照片 / 圖集）、`threads`（Threads 貼文：讀網頁裡的 JSON，內建）、`ogmeta`（網頁預覽，內建、不需套件） |
+| `magpie/engines/` | 下載引擎：`ytdlp`（影片）、`gallerydl`（照片 / 圖集）、`threads`（Threads 貼文：讀網頁裡的 JSON，內建）、`weverse`（Weverse 貼文：借用 yt-dlp 的 WeverseBaseIE 登入和簽名呼叫 `/post/v1.0/post-<ID>`，下載 attachment.photo）、`ogmeta`（網頁預覽，內建、不需套件） |
 | `magpie/config.py` | 設定（config.json）、預設值、檢查 |
 | `magpie/queue.py` | 離線佇列（queue.json） |
 | `magpie/updater.py` | 手機自動更新（GitHub main.zip）、更新 yt-dlp / gallery-dl |
