@@ -44,6 +44,9 @@
   we2_access_token、`_call_api()` 簽名）呼叫 `/post/v1.0/post-<ID>?fieldSet=postV1`，下載 attachment.photo、日期用 publishedAt（毫秒）。
   沒有 cookies 直接 NeedLogin；401/403 → cookies 過期；貼文裡的影片先不支援（附註）。這是 yt-dlp 的內部方法，yt-dlp 改版可能要跟著改。
   Weverse 引擎排第一，直播 / 影片網址（沒有 /artist/ /fanpost/）交給 yt-dlp。測試 tests/test_v050_weverse.py（不連網）。
+- 使用者要「下載的檔案全部放進照片，不論一個或多個；存之前還是要問（選擇清單保留），只是存放位置改」：
+  `magpie/convert.py`（新）：iPhone + save_to=photos 時，webm / mkv 先轉 mp4（h264_videotoolbox → libx264 → -c:v copy，音訊轉 aac），
+  avif / bmp 轉 jpg，再放進 inbox；轉失敗留原檔放「檔案」。純聲音照片收不了，維持放「檔案」。捷徑不用改。測試在 tests/test_v050.py。
 - 資料夾的 Import Question（Get File from Folder 的 Folder）：使用者在「Choose a Parameter」清單往下時清單自己關掉
   （可能是往下拉關掉了 sheet，也可能這個欄位不能當問題），不確定有沒有加成；README 保留「沒有問資料夾就自己選一次」。
 - 照片 app 是否照 EXIF / creation_time 排序要在手機上確認。

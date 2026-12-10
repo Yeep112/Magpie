@@ -43,7 +43,8 @@
   一樣的檔案放在「檔案」app 的 Magpie › downloads › 重複的檔案；真的要再存一次，3 分鐘內再分享一次。
   （Magpie 看不到你的照片 app，所以只認得 Magpie 自己下載過的。）
 
-存不進照片的格式（例如只有聲音的 m4a、webm 影片）會放在「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads**。
+照片 app 不收的影片、圖片格式（webm、mkv、avif…）會先自動轉成 mp4 / jpg 再存進照片（用 a-Shell 的 ffmpeg）。
+只有**純聲音**（例如 `audio_only` 抓的 m4a）照片 app 收不了，會放在「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads**。
 
 ## 支援的網站
 

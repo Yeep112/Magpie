@@ -33,6 +33,7 @@
 | `magpie/legal.py` | 免責聲明文字 |
 | `magpie/history.py` | 最近下載紀錄（history.json） |
 | `magpie/notify.py` | Telegram 通知（可選；token 只存在裝置） |
+| `magpie/convert.py` | 照片 app 不收的格式先轉好：webm / mkv → mp4（h264_videotoolbox → libx264 → 只換容器）、avif / bmp → jpg；失敗留原檔 |
 | `magpie/postdate.py` | 照片 / 影片標上貼文時間：JPEG 補 EXIF 日期（沒有 EXIF 的才補）、MP4 用 ffmpeg 改 creation_time（-c copy）、改修改時間 |
 | `magpie/shortcut.py` | iPhone 捷徑：版本（CURRENT_VERSION）、捷徑裡要填的指令（自動安裝的 bootstrap）、給捷徑通知用的 notice.txt、舊捷徑提醒 |
 | `magpie/gui.py` | 電腦版視窗（tkinter）、背景下載 Worker、雲端用的 `selftest`（排版、125% 縮放、截圖） |

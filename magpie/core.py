@@ -5,7 +5,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, jsonfile, media, network, paths, postdate, queue, sites
+from . import __version__, convert, jsonfile, media, network, paths, postdate, queue, sites
 from .engines import EngineError, Job, NeedLogin, Unsupported, cookie_file_for, cookie_warning, load_engines
 
 _NET_WORDS = ("timed out", "timeout", "connection", "network", "name resolution", "unreachable",
@@ -146,6 +146,10 @@ def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None, ex
                     errors.append(f"{name}：沒有檔案")
                 log(f"  ✗ {errors[-1][:160]}")           # 換下一種方式之前，說一下為什麼失敗
                 continue
+            if cfg.get("save_to") == "photos" and paths.is_ios():
+                # 全部都要進照片：照片 app 不收的影片、圖片格式先轉好（純聲音收不了，還是放「檔案」）
+                files = [str(convert.to_photos_format(f, job.run, log)) if convert.needs_convert(f) else f
+                         for f in files]
             res.files, res.to_photos, res.to_files = place(files, site, cfg)
             res.engine = name
             res.status = "ok"

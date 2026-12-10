@@ -174,6 +174,59 @@ class SameContentTest(OnPhone):
         self.assertEqual(len(history.known_hashes()), 1)
 
 
+class ConvertTest(TempHome):
+    def test_webm_converted_to_mp4(self):
+        from magpie import convert
+        src = self.home / "clip.webm"
+        src.write_bytes(b"webm")
+        tried = []
+
+        def run(args):
+            tried.append(args)
+            if "libx264" in args:                                  # 硬體編碼失敗、libx264 成功
+                Path(args[-1]).write_bytes(b"mp4")
+                return 0
+            return 1
+        out = convert.to_photos_format(src, run)
+        self.assertEqual(out.suffix, ".mp4")
+        self.assertFalse(src.exists())
+        self.assertIn("h264_videotoolbox", tried[0])
+        self.assertEqual(len(tried), 2)
+
+    def test_all_fail_keeps_original(self):
+        from magpie import convert
+        src = self.home / "clip.mkv"
+        src.write_bytes(b"x")
+        self.assertEqual(convert.to_photos_format(src, lambda a: 1), src)
+        self.assertEqual([p.name for p in self.home.iterdir()], ["clip.mkv"])
+
+    def test_audio_untouched(self):
+        from magpie import convert
+        self.assertFalse(convert.needs_convert("a.m4a"))
+        self.assertTrue(convert.needs_convert("a.avif"))
+
+
+class WebmToPhotosTest(OnPhone):
+    def test_webm_ends_up_in_inbox(self):
+        class WebmEngine(DatedEngine):
+            def download(self, job):
+                p = Path(job.workdir) / "v.webm"
+                p.write_bytes(b"webm")
+                return [Download(path=p)]
+
+        def run(args):
+            if args[0] == "ffmpeg" and args[-1].endswith(".mp4"):
+                Path(args[-1]).write_bytes(b"mp4")
+                return 0
+            return 1
+        with mock.patch("magpie.engines.default_runner", run), mock.patch("magpie.cli._open_url"), \
+                mock.patch("magpie.updater.maybe_auto_update", return_value=None), mock.patch("sys.stdout"):
+            cli.cmd_grab(["https://www.instagram.com/p/w/"], shortcut_version=2, is_online=online,
+                         engines={"gallerydl": WebmEngine(0)})
+        names = [p.suffix for p in paths.inbox().iterdir()]
+        self.assertEqual(names, [".mp4"])
+
+
 class CanonicalTest(unittest.TestCase):
     def test_canonical(self):
         c = sites.canonical
