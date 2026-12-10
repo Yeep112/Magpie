@@ -23,6 +23,7 @@ class Result:
     to_files: int = 0
     message: str = ""
     notes: list = field(default_factory=list)
+    preview: bool = False           # 只抓到網頁預覽圖（不是原檔）
 
     @property
     def ok(self):
@@ -118,29 +119,33 @@ def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None, ex
             job = Job(url=full, site=site, workdir=workdir, cfg=cfg, cookiefile=cookie, log=log,
                       run_command=run_command)
             log(f"  用 {name} 下載…")
+            n_err = len(errors)
+            downloads = []
             try:
                 downloads = engine.download(job)
             except Unsupported as e:
                 errors.append(f"{name}：{e}")
-                continue
             except NeedLogin as e:
                 need_login = True
                 errors.append(f"{name}：需要登入（{e}）")
-                continue
             except EngineError as e:
                 errors.append(f"{name}：{e}")
-                continue
             except Exception as e:                       # 引擎本身的 bug：換下一個，訊息留著
                 errors.append(f"{name}：程式錯誤 {type(e).__name__}: {e}")
-                continue
             files = [d.path for d in downloads if Path(d.path).is_file()]
             if not files:
-                errors.append(f"{name}：沒有檔案")
+                if len(errors) == n_err:
+                    errors.append(f"{name}：沒有檔案")
+                log(f"  ✗ {errors[-1][:160]}")           # 換下一種方式之前，說一下為什麼失敗
                 continue
             res.files, res.to_photos, res.to_files = place(files, site, cfg)
             res.engine = name
             res.status = "ok"
             res.notes = list(job.notes)
+            if name == "ogmeta":                         # 備用方法：只有網頁預覽圖
+                res.preview = True
+                if site.login_hint and not cookie:
+                    res.notes.append(f"提示：{site.login_hint}")
             res.message = _ok_message(res)
             return res
     finally:

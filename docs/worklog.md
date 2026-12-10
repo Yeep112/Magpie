@@ -2,7 +2,27 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.4.2（2026-12-10）— 換上有「選要存哪些」的捷徑連結｜狀態：已推 pending
+## v0.4.3（2026-12-10）— cookies 檔名不用改、只抓到預覽圖時明說｜狀態：已推 pending
+
+**為什麼**：使用者放了 Instagram cookies 還是只存到一張 640×640 方形預覽圖（`instagram_preview_1.jpeg`）。
+doctor 顯示「登入 cookies：沒有」：檔案在對的資料夾，但檔名是匯出預設的 `www.instagram.com_cookies.txt`，
+Magpie 只認 `instagram.txt`；gallery-dl、yt-dlp 失敗的原因也沒顯示，備用的 ogmeta 存了預覽圖還算「完成」。
+使用者用 a-Shell 改名後（`grep -c sessionid` = 1），gallery-dl 抓到 5 張原圖。使用者要求下載功能簡單易懂。
+
+**做了什麼**
+- `engines.cookie_site_key()`：檔名裡有網站名稱或網域（www.instagram.com_cookies.txt、instagram.txt.txt、x.com_cookies.txt…）就認得；
+  短的名字（x、fb）要整段相同才算（`.txt` 的 x 不算）。`cookie_file_for` 先找標準檔名，再找這種檔名，最後 cookies.txt。
+- `doctor`：列出 cookies 資料夾每個檔案對應哪個網站，認不出的標 ✗ 並說明（不印內容）。
+- `core.grab`：每種方式失敗時印「✗ 引擎：原因」（捷徑模式也看得到）；ogmeta 成功時 `Result.preview = True`，
+  沒 cookies 時附上網站的登入提示。`shortcut.summarize`：預覽圖會加一行「⚠ 只抓到網頁預覽圖，不是原檔…」。
+- `gallerydl.configure`：`output.mode = null`，不再把每個檔案的完整路徑（綠色長路徑）印在 a-Shell。
+- README cookies 第 3 步改成「不用改檔名」。
+- 測試 `tests/test_v043.py`。
+
+**還沒做完**
+- 選擇清單有沒有縮圖：請使用者用這則 5 張的 IG 貼文從捷徑測。
+
+## v0.4.2（2026-12-10）— 換上有「選要存哪些」的捷徑連結｜狀態：已發佈
 
 **為什麼**：使用者在手機上加好 C2（Count → If > 1 → Choose from List → Save Selected Item）和 D（Import Question），
 多檔案清單照錄影檢查過排列正確，重新分享了捷徑。

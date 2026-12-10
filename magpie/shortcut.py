@@ -61,6 +61,11 @@ def summarize(results, n_inbox, version=CURRENT_VERSION, no_urls=False, stashed=
         lines.append(f"✓ 存進照片：{n_inbox} 個檔案")
     elif ok:
         lines.append(f"✓ 下載好 {len(ok)} 個（放在「檔案」app：a-Shell › Magpie › downloads）")
+    for r in ok:
+        if r.preview:
+            hint = next((n[3:] for n in r.notes if n.startswith("提示：")), "")
+            lines.append("⚠ 只抓到網頁預覽圖，不是原檔（可能畫質低、被裁切）" + (f"。{hint}" if hint else ""))
+            break
     if queued:
         lines.append(f"◷ 沒有網路：{len(queued)} 個連結先記下來，有網路時自動補下載")
     if bad:

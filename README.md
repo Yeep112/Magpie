@@ -61,7 +61,7 @@ Instagram、Weverse 等網站要登入才看得到內容。Magpie **不會向你
 
 1. 在電腦的 Chrome 安裝免費擴充功能 **Get cookies.txt LOCALLY**。
 2. 用 Chrome 登入該網站（例如 instagram.com），點擴充功能 → **Export**。
-3. 把檔案改名成 `instagram.txt`（Weverse 就叫 `weverse.txt`、Facebook `facebook.txt`、X `x.txt`）。
+3. **不用改檔名**：匯出的 `www.instagram.com_cookies.txt` 這種名字就可以（檔名裡有網站名稱就認得，例如 instagram、weverse、facebook、x）。
 4. 傳到 iPhone（iCloud 雲碟、AirDrop 都可以），在「檔案」app 移到 **我的 iPhone › a-Shell › Magpie › cookies**。
 
 注意：

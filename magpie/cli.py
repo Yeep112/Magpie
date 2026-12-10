@@ -237,6 +237,18 @@ def cmd_doctor(check_network=True):
         _out(f"  {'✓' if network.online() else '✗'} 網路")
     found = [s.label for s in sites.SITES if cookie_file_for(s, cfg)]
     _out(f"  登入 cookies：{'、'.join(found) if found else '沒有（Instagram、Weverse 可能需要）'}")
+    from .engines import cookie_site_key
+    labels = {s.key: s.label for s in sites.SITES}
+    for f in sorted(paths.cookies_dir().iterdir()):
+        if not f.is_file() or f.name.startswith("."):
+            continue
+        key = cookie_site_key(f.name)
+        if f.name == "cookies.txt":
+            _out(f"    · {f.name}：所有網站共用")
+        elif key:
+            _out(f"    ✓ {f.name} → {labels[key]}")
+        else:
+            _out(f"    ✗ {f.name}：認不出是哪個網站的（檔名要有網站名稱，例如 instagram、weverse），也要是 .txt")
     _out(f"  離線佇列：{len(queue.load())} 個；待存照片：{len([p for p in paths.inbox().iterdir() if media.is_media(p)])} 個")
     return 0
 

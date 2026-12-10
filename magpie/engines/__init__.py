@@ -74,11 +74,40 @@ def cookie_file_for(site, cfg, folder=None):
     if not cfg.get("use_cookies", True):
         return None
     folder = Path(folder) if folder else paths.cookies_dir()
-    for name in (f"{site.key}.txt", f"{site.key}_cookies.txt", "cookies.txt"):
+    for name in (f"{site.key}.txt", f"{site.key}_cookies.txt"):
         p = folder / name
         if p.is_file() and p.stat().st_size > 0:
             return p
+    # 匯出的檔名不用改：www.instagram.com_cookies.txt、instagram.txt.txt 這種也認得
+    for p in sorted(folder.iterdir()) if folder.is_dir() else ():
+        if p.is_file() and p.stat().st_size > 0 and cookie_site_key(p.name) == site.key:
+            return p
+    p = folder / "cookies.txt"
+    if p.is_file() and p.stat().st_size > 0:
+        return p
     return None
+
+
+def cookie_site_key(filename):
+    """cookies 檔名是哪個網站的（看檔名裡有沒有網站名稱或網域）；認不出來回傳 None。"""
+    from . import _sites
+    import re
+    low = filename.lower()
+    if not low.endswith(".txt"):
+        return None
+    stem = re.sub(r"(\.txt)+$", "", low)
+    tokens = set(re.split(r"[^a-z0-9]+", stem))
+    for site in _sites().SITES:
+        names = {site.key} | {d.split(".")[0] for d in site.domains}
+        # 短的名字（x、fb）要整段相同才算，長的（instagram）出現在檔名裡就算
+        if any(n in tokens or (len(n) > 3 and n in stem) for n in names):
+            return site.key
+    return None
+
+
+def _sites():
+    from .. import sites
+    return sites
 
 
 def load_engines():

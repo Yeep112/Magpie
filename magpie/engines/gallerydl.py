@@ -43,6 +43,7 @@ def configure(job):
     config.set(ex, "image-range", "1-200")    # 一次最多 200 個
     config.set(ex, "timeout", 30.0)
     config.set(ex, "retries", 3)
+    config.set(("output",), "mode", "null")    # 不要把每個檔案的完整路徑印滿 a-Shell 畫面（Magpie 自己會報結果）
     if job.cookiefile:
         config.set(ex, "cookies", str(job.cookiefile))
 
