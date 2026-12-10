@@ -101,15 +101,16 @@ class GrabDateAndDuplicateTest(OnPhone):
                 code = cli.cmd_grab([url], shortcut_version=version, is_online=online, engines={"gallerydl": engine})
         return code, buf.getvalue()
 
-    def test_saved_file_has_post_date(self):
+    def test_saved_file_has_post_date_when_turned_on(self):
+        config.save(config.set_values(config.load(), ["post_date=true"]))
         self.grab("https://www.instagram.com/p/abc/", DatedEngine(WHEN))
         f = next(paths.inbox().iterdir())
         self.assertIn(b"2025:03:04", f.read_bytes())
         self.assertAlmostEqual(f.stat().st_mtime, WHEN, delta=2)
 
-    def test_post_date_can_be_turned_off(self):
-        cfg = config.set_values(config.load(), ["post_date=false"])
-        config.save(cfg)
+    def test_post_date_off_by_default(self):
+        """使用者要下載的東西在圖庫最上面馬上看得到：預設不改日期。"""
+        self.assertFalse(config.load()["post_date"])
         self.grab("https://www.instagram.com/p/abc/", DatedEngine(WHEN))
         self.assertNotIn(b"Exif", next(paths.inbox().iterdir()).read_bytes())
 

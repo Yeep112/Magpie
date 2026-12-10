@@ -50,6 +50,7 @@
 - 轉檔進度（使用者要求）：`convert.probe_duration()` 用 ffprobe 把長度寫進暫存檔再讀（`default_runner` / `Job.run` 新增
   `stdout_path`，iPhone 用 `> 檔案` 轉向）；ffmpeg 加 `-nostats -progress <檔案>`，背景執行緒每 2 秒讀 out_time_us，印
   「轉檔中 35%（1:10 / 3:20）」，不知道長度就印「已轉 m:ss」；轉完印花了多久。暫存檔都會刪。
+- 使用者不要「照片日期改成貼文時間」（圖庫會排到發文那天，要往回捲才找得到）：`post_date` 預設改成 **關**，功能留著可以自己開。
 - 資料夾的 Import Question（Get File from Folder 的 Folder）：使用者在「Choose a Parameter」清單往下時清單自己關掉
   （可能是往下拉關掉了 sheet，也可能這個欄位不能當問題），不確定有沒有加成；README 保留「沒有問資料夾就自己選一次」。
 - 照片 app 是否照 EXIF / creation_time 排序要在手機上確認。

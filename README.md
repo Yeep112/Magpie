@@ -38,7 +38,7 @@
 其他的就直接存進照片。只有 1 個檔案時不問、直接存。
 沒存的（取消勾選、按了取消、或存照片失敗），下次會移到「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads › 未存進照片**。
 
-- **日期**：存進照片的日期是**貼文發布的時間**（網站有給的話），在照片 app 會排在當時的位置，不會全部擠在下載那天。
+- **日期**：存進照片的是**下載的時間**，在圖庫最上面馬上看得到。想改成貼文發布的時間：`config post_date=true`（會排到發文那天的位置）。
 - **下載過的不重複存**：同一個連結之前下載過，或換了連結但內容一模一樣（例如別人轉貼的同一張圖），通知會寫「之前下載過了」，
   一樣的檔案放在「檔案」app 的 Magpie › downloads › 重複的檔案；真的要再存一次，3 分鐘內再分享一次。
   （Magpie 看不到你的照片 app，所以只認得 Magpie 自己下載過的。）
@@ -93,7 +93,7 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 | `keep_copy` | false | 存進照片的同時，檔案 app 也留一份 |
 | `use_cookies` | true | 有 cookies 就用 |
 | `auto_update` | true | 每天自動檢查新版本 |
-| `post_date` | true | 照片、影片的日期改成貼文發布的時間（照片 app 會排在當時的位置） |
+| `post_date` | false | 打開的話，照片、影片的日期改成貼文發布的時間（照片 app 會排在當時的位置，不在最上面） |
 | `skip_duplicates` | true | 同一個連結之前下載過就不再存；3 分鐘內再分享一次會重新下載 |
 
 ## 其他指令（在 a-Shell 裡）

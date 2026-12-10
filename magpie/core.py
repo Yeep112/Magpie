@@ -134,7 +134,7 @@ def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None, ex
             except Exception as e:                       # 引擎本身的 bug：換下一個，訊息留著
                 errors.append(f"{name}：程式錯誤 {type(e).__name__}: {e}")
             files = [d.path for d in downloads if Path(d.path).is_file()]
-            if files and cfg.get("post_date", True):
+            if files and cfg.get("post_date", False):
                 dated = 0
                 for d in downloads:
                     if d.date and Path(d.path).is_file():
