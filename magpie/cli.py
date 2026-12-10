@@ -124,26 +124,19 @@ def _not_media(url):
     return "icloud.com/shortcuts/" in low
 
 
-def _update_from_shortcut(is_online, out):
-    """直接按 Magpie 捷徑（沒有分享任何網址）：更新 Magpie 和下載引擎，結果顯示在捷徑的通知。"""
-    is_online = is_online or network.online
-    if not is_online():
-        msg = "◷ 沒有網路，沒辦法更新（要下載的話：在 app 裡按「分享」→ Magpie）"
-        out(msg)
-        ios_shortcut.write_notice(msg)
-        return 0
+def _update_from_shortcut(version, out):
+    """直接按 Magpie 捷徑（沒有分享任何網址）：更新 Magpie 和下載引擎，回傳給捷徑通知的幾行字（呼叫前已確認有網路）。"""
     out("沒有分享網址：檢查 Magpie 和下載引擎有沒有新版…")
     updated, msg = updater.update_app(log=out)
     out(msg)
     engines_ok = updater.upgrade_engines(log=out)
     updater.mark_checked()
-    lines = [("⇪ " if updated else "✓ ") + msg.splitlines()[0],
-             "✓ 下載引擎已更新" if engines_ok else "✗ 下載引擎更新失敗（之後會再試）"]
-    if updated:
-        lines.append("下次分享就是新版")
-    lines.append("要下載：在 app 裡按「分享」→ Magpie")
-    ios_shortcut.write_notice("\n".join(lines))
-    return 0
+    lines = [("⇪ " if updated else "✓ ") + msg.splitlines()[0].rstrip("：:"),
+             "✓ 下載引擎已更新" if engines_ok else "✗ 下載引擎更新失敗（之後會再試）",
+             ios_shortcut.shortcut_status_line(version)]     # 讀硬碟上的新版程式：剛更新也知道捷徑要不要重新加入
+    for line in lines[2:]:
+        out(line)
+    return lines
 
 
 def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
@@ -152,11 +145,26 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
     urls = []
     for t in texts:
         urls.extend(u for u in sites.extract_urls(t) if u not in urls and not _not_media(u))
+    update_lines = None
     if not urls:
-        if version:
-            return _update_from_shortcut(is_online, out)   # 直接按捷徑（沒有分享網址）＝ 收更新
-        out("沒有找到網址。用法：python run.py <網址>（說明：python run.py help）")
-        return 2
+        if not version:
+            out("沒有找到網址。用法：python run.py <網址>（說明：python run.py help）")
+            return 2
+        # 直接按捷徑（沒有分享網址）＝ 收更新，再補下載離線時記下的連結
+        waiting = len(queue.due())
+        if not is_online():
+            msg = "◷ 沒有網路，沒辦法更新"
+            if waiting:
+                msg += f"\n◷ 還有 {waiting} 個離線時記下的連結，有網路時再按一次捷徑就會補下載"
+            else:
+                msg += "（要下載的話：在 app 裡按「分享」→ Magpie）"
+            out(msg)
+            ios_shortcut.write_notice(msg)
+            return 0
+        update_lines = _update_from_shortcut(version, out)
+        if not waiting:
+            ios_shortcut.write_notice("\n".join(update_lines + ["要下載：在 app 裡按「分享」→ Magpie"]))
+            return 0
 
     core.cleanup_tmp()                                     # 上次被中斷留下的暫存（超過 1 小時的）
     online = is_online()
@@ -217,7 +225,11 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
     n_inbox = len([p for p in paths.inbox().iterdir() if media.is_media(p)])
     if n_inbox:
         out(f"→ {n_inbox} 個檔案在 Magpie/inbox，等捷徑存進照片")
-    if version:
+    if version and update_lines is not None:
+        # 直接按捷徑：更新結果 + 補下載的結果（捷徑新版的提醒已經在 update_lines，summarize 不再重複）
+        done = ios_shortcut.summarize(results, n_inbox, 0, stashed=stashed)
+        ios_shortcut.write_notice("\n".join(update_lines + [f"↻ 補下載離線時記下的 {len(backlog)} 個連結：", done]))
+    elif version:
         ios_shortcut.write_notice(ios_shortcut.summarize(results, n_inbox, version, stashed=stashed))
     failed = [r for r in results if r.status in ("failed", "need_login") and r.url in urls]
     return 1 if failed else 0

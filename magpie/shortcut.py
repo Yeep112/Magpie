@@ -10,7 +10,9 @@
 
 這裡只用標準函式庫，也不會依照網站或伺服器的回應做任何事（連結都是寫死在程式裡的）。
 """
+import re
 import time
+from pathlib import Path
 
 from . import jsonfile, paths
 
@@ -43,6 +45,24 @@ def outdated(version):
 
 def outdated_text():
     return f"⚠ Magpie 捷徑有新版，請重新加入：{UPDATE_PAGE}"
+
+
+def latest_version(source=None):
+    """硬碟上這個檔案寫的捷徑版本。剛用 update 換成新版程式時，記憶體裡的 CURRENT_VERSION 還是舊的，要讀檔案才知道新的。"""
+    try:
+        text = Path(source or __file__).read_text(encoding="utf-8")
+    except OSError:
+        return CURRENT_VERSION
+    m = re.search(r"^CURRENT_VERSION = (\d+)", text, re.M)
+    return int(m.group(1)) if m else CURRENT_VERSION
+
+
+def shortcut_status_line(version, latest=None):
+    """通知裡說捷徑本身要不要重新加入（Magpie 程式會自己更新，捷徑不會）。"""
+    latest = latest or latest_version()
+    if 0 < version < latest:
+        return f"⚠ 捷徑有新版（第 {latest} 版，你的是第 {version} 版），請重新加入：{UPDATE_PAGE}"
+    return f"✓ 捷徑是最新版（第 {version} 版），不用重新加入"
 
 
 def notice_file():

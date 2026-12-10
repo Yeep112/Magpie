@@ -2,6 +2,19 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
+## v0.5.1（2026-12-10）— 直接按捷徑補下載離線佇列、通知說捷徑要不要重新加入｜狀態：已推 pending
+
+- 使用者要「直接按捷徑時順便補下載離線佇列」：`cli._grab` 沒網址又是從捷徑來時，有網路 → 先 `_update_from_shortcut()`（更新程式和引擎，
+  引擎先更新，網站改版時補下載比較容易成功），佇列有東西就接著走一般下載流程（backlog 就是佇列），存進 inbox 讓捷徑存照片；
+  通知 = 更新結果 + 「↻ 補下載離線時記下的 N 個連結：」+ summarize（傳 version=0，避免捷徑提醒重複）。
+  補下載失敗不算錯誤（回傳 0，跟分享時的 backlog 一樣）。佇列空 → 只有更新結果。
+  沒網路 → 通知「沒有網路，沒辦法更新」+「還有 N 個離線時記下的連結…」。
+- 使用者要「更新完通知說捷徑本身有沒有新版」：`shortcut.latest_version()` 讀**硬碟上**的 shortcut.py 的 `CURRENT_VERSION`
+  （update 剛把程式換成新版，記憶體裡還是舊的），`shortcut_status_line()` 回「✓ 捷徑是最新版（第 N 版）」或「⚠ 捷徑有新版…請重新加入：README#安裝」。
+- 捷徑的「If there's no input: Continue」這次沒有把 CURRENT_VERSION 加到 3：Magpie 分不出捷徑是 Continue 還是 Get Clipboard，
+  加了只會讓所有人被提醒重新加入；剪貼簿沒網址時一樣會更新，iCloud 捷徑連結也已經被忽略。
+- 測試：tests/test_v051.py（不連網、不跑 pip；update 都 patch 掉）。
+
 ## v0.5.0（2026-12-10）— 貼文日期、重複下載提醒、cookies 過期 Telegram 提醒、Magpie 相簿｜狀態：已推 pending
 
 **為什麼**：Threads 用嵌入版成功（使用者實測可以，多張圖、影片目前也可以）。使用者要做建議清單的 3、4、5、7、8
