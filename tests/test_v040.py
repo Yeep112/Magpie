@@ -211,11 +211,47 @@ class ShortcutVersionTest(OnPhone):
         self.assertIn("◷ 沒有網路", self.notice())
         back.assert_called_once()
 
-    def test_no_url_still_returns_to_shortcut(self):
-        code, out, back, _ = self.grab(["沒有網址的文字"], version=2)
+    def test_no_url_from_shortcut_updates_instead(self):
+        # 直接按捷徑（沒有分享網址）＝ 收更新；一樣要回到捷徑，不然捷徑會卡在「等待返回」
+        with mock.patch("magpie.updater.update_app", return_value=(True, "已更新到 v9.9.9：\n • 新功能")) as up, \
+             mock.patch("magpie.updater.upgrade_engines", return_value=True) as eng, \
+             mock.patch("magpie.updater.mark_checked") as mark:
+            code, out, back, _ = self.grab(["沒有網址的文字"], version=2)
+        self.assertEqual(code, 0)
+        up.assert_called_once()
+        eng.assert_called_once()
+        mark.assert_called_once()
+        back.assert_called_once_with("shortcuts://")
+        self.assertIn("已更新到 v9.9.9", self.notice())
+        self.assertIn("下載引擎已更新", self.notice())
+        self.assertNotIn("沒有找到網址", self.notice())
+
+    def test_shortcut_icloud_link_counts_as_no_url(self):
+        # 剪貼簿裡的捷徑 iCloud 連結不是要下載的東西（以前會存一張捷徑 app 的預覽圖）
+        with mock.patch("magpie.updater.update_app", return_value=(False, "已經是最新版 v0.5.0")) as up, \
+             mock.patch("magpie.updater.upgrade_engines", return_value=False), \
+             mock.patch("magpie.updater.mark_checked"), \
+             mock.patch("magpie.core.grab") as grab:
+            code, out, back, _ = self.grab(["https://www.icloud.com/shortcuts/a1ecb8bb9f4c44c88cee463e7c0e606c"], version=2)
+        grab.assert_not_called()
+        up.assert_called_once()
+        self.assertIn("已經是最新版", self.notice())
+        self.assertIn("下載引擎更新失敗", self.notice())
+
+    def test_no_url_offline_does_not_update(self):
+        with mock.patch("magpie.updater.update_app") as up, mock.patch("magpie.updater.upgrade_engines") as eng:
+            code, out, back, _ = self.grab([""], version=2, is_online=offline)
+        up.assert_not_called()
+        eng.assert_not_called()
+        back.assert_called_once_with("shortcuts://")
+        self.assertIn("沒有網路，沒辦法更新", self.notice())
+
+    def test_no_url_without_shortcut_still_says_no_url(self):
+        with mock.patch("magpie.updater.update_app") as up:
+            code, out, back, _ = self.grab(["沒有網址的文字"])
+        up.assert_not_called()
         self.assertEqual(code, 2)
-        back.assert_called_once_with("shortcuts://")         # 不然捷徑會卡在「等待返回」
-        self.assertIn("沒有找到網址", self.notice())
+        self.assertIn("沒有找到網址", out)
 
     def test_crash_still_returns_to_shortcut(self):
         with mock.patch("magpie.core.grab", side_effect=RuntimeError("boom")):

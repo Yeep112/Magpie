@@ -159,7 +159,7 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 
 | | 怎麼更新 |
 |---|---|
-| **iPhone** | 自動：有網路時每天檢查一次，有新版就自己更新（設定 `auto_update`）。立刻更新：在 a-Shell 打 `python ~/Documents/Magpie/app/run.py update`（也會更新 yt-dlp、gallery-dl）。**捷徑本身不會自動更新**：捷徑有新版時 Magpie 會提醒，照「安裝」第 2 步重新加入。 |
+| **iPhone** | 自動：有網路時每天檢查一次，有新版就自己更新（設定 `auto_update`）。立刻更新：**直接按 Magpie 捷徑**（不要分享東西，捷徑的「If there's no input」要選 Continue，見 [捷徑設定](docs/捷徑設定.md)），或在 a-Shell 打 `python ~/Documents/Magpie/app/run.py update`（兩種都會一起更新 yt-dlp、gallery-dl）。**捷徑本身不會自動更新**：捷徑有新版時 Magpie 會提醒，照「安裝」第 2 步重新加入。 |
 | **電腦（開發者）** | 雙擊 `D:\Magpie\收更新.bat`：確認雲端測試 → 在電腦上再測一次 → 發佈。發佈完 `D:\Magpie` 就是新版，關掉 Magpie 視窗再打開即可。 |
 | **電腦（其他人，下載 zip 的）** | 自動：Magpie 視窗打開時每天檢查一次，有新版就更新，提示「關掉再打開」。立刻更新：在 Magpie 資料夾開命令列打 `python run.py update`。 |
 | **電腦（其他人，用 GitHub Desktop 的）** | Fetch / Pull 拿 main 的最新版。 |

@@ -55,6 +55,13 @@
 - 資料夾的 Import Question（Get File from Folder 的 Folder）：使用者在「Choose a Parameter」清單往下時清單自己關掉
   （可能是往下拉關掉了 sheet，也可能這個欄位不能當問題），不確定有沒有加成；README 保留「沒有問資料夾就自己選一次」。
 - 照片 app 是否照 EXIF / creation_time 排序要在手機上確認。
+- 使用者直接按捷徑（沒分享）時，捷徑的「If there's no input: Get Clipboard」抓到剪貼簿裡的捷徑 iCloud 連結，
+  Magpie 當成「其他網站」存了捷徑 app 的預覽圖；剪貼簿空的時候則是「沒有找到網址」。使用者要「直接按捷徑＝收更新」：
+  `cli._grab` 從捷徑呼叫（有 --shortcut-version）又沒有網址時，改呼叫 `_update_from_shortcut()`：
+  有網路 → `updater.update_app` + `upgrade_engines` + `mark_checked`，通知寫結果；沒網路 → 通知「沒有網路，沒辦法更新」（不記佇列，沒東西可記）。
+  不是從捷徑（a-Shell 手打、電腦）沒網址還是回 2「沒有找到網址」。`cli._not_media()` 忽略 icloud.com/shortcuts/ 連結。
+  捷徑要把 If there's no input 改成 Continue（docs/捷徑設定.md、README「怎麼更新」已寫）；改完要重新分享 iCloud 連結、換 README 的連結。
+  測試：tests/test_v040.py（patch updater，不連網、不跑 pip）。
 
 ## v0.4.10（2026-12-10）— Threads 改看嵌入版網頁｜狀態：已發佈
 

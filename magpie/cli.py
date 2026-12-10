@@ -118,16 +118,44 @@ def _cmd_grab(texts, version, is_online, engines, log, out, cfg):
             _open_url("shortcuts://")                # 回到捷徑，讓它接著把檔案存進照片
 
 
+def _not_media(url):
+    """不是要下載的網址：捷徑的 iCloud 連結（剪貼簿裡常常有，以前會被當成「其他網站」存一張預覽圖）。"""
+    low = url.lower()
+    return "icloud.com/shortcuts/" in low
+
+
+def _update_from_shortcut(is_online, out):
+    """直接按 Magpie 捷徑（沒有分享任何網址）：更新 Magpie 和下載引擎，結果顯示在捷徑的通知。"""
+    is_online = is_online or network.online
+    if not is_online():
+        msg = "◷ 沒有網路，沒辦法更新（要下載的話：在 app 裡按「分享」→ Magpie）"
+        out(msg)
+        ios_shortcut.write_notice(msg)
+        return 0
+    out("沒有分享網址：檢查 Magpie 和下載引擎有沒有新版…")
+    updated, msg = updater.update_app(log=out)
+    out(msg)
+    engines_ok = updater.upgrade_engines(log=out)
+    updater.mark_checked()
+    lines = [("⇪ " if updated else "✓ ") + msg.splitlines()[0],
+             "✓ 下載引擎已更新" if engines_ok else "✗ 下載引擎更新失敗（之後會再試）"]
+    if updated:
+        lines.append("下次分享就是新版")
+    lines.append("要下載：在 app 裡按「分享」→ Magpie")
+    ios_shortcut.write_notice("\n".join(lines))
+    return 0
+
+
 def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
     is_online = is_online or network.online
     cfg = cfg if cfg is not None else config.load()
     urls = []
     for t in texts:
-        urls.extend(u for u in sites.extract_urls(t) if u not in urls)
+        urls.extend(u for u in sites.extract_urls(t) if u not in urls and not _not_media(u))
     if not urls:
-        out("沒有找到網址。用法：python run.py <網址>（說明：python run.py help）")
         if version:
-            ios_shortcut.write_notice(ios_shortcut.summarize([], 0, version, no_urls=True))
+            return _update_from_shortcut(is_online, out)   # 直接按捷徑（沒有分享網址）＝ 收更新
+        out("沒有找到網址。用法：python run.py <網址>（說明：python run.py help）")
         return 2
 
     core.cleanup_tmp()                                     # 上次被中斷留下的暫存（超過 1 小時的）
