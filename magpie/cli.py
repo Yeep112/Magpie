@@ -4,6 +4,8 @@
   python $APP/run.py done                「Magpie Save」捷徑存完照片後清空待存區
   python $APP/run.py queue [run|clear]   看 / 補下載 / 清掉離線時記下的連結
   python $APP/run.py config [名稱=值]    看 / 改設定
+  python $APP/run.py history [筆數]      最近下載紀錄
+  python $APP/run.py telegram <token>    下載完傳 Telegram 通知（off = 關掉）
   python $APP/run.py doctor              檢查環境（套件、ffmpeg、網路、cookies）
   python $APP/run.py update              更新 Magpie 和下載引擎
   python $APP/run.py setup               第一次安裝（install.py 會自動跑）
@@ -18,7 +20,7 @@ import shlex
 import shutil
 import sys
 
-from . import __version__, config, core, media, network, paths, queue, sites, updater
+from . import __version__, config, core, history, media, network, notify, paths, queue, sites, updater
 from .legal import DISCLAIMER
 
 HELP = __doc__
@@ -78,6 +80,9 @@ def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None, out=
         results.append(res)
 
     core.write_last_run(results)
+    history.add(results)
+    if online and notify.enabled(cfg) and results:
+        notify.send(cfg, notify.summary(results))
     if online:
         msg = updater.maybe_auto_update(cfg, is_online)
         if msg:
@@ -138,20 +143,65 @@ def cmd_config(assignments):
 
 
 def cmd_doctor(check_network=True):
-    from .engines import cookie_file_for, default_runner, load_engines
+    from .engines import cookie_file_for, load_engines
     cfg = config.load()
     _out(f"Magpie v{__version__}   Python {sys.version.split()[0]}   {'iPhone / iPad（a-Shell）' if paths.is_ios() else sys.platform}")
     _out(f"資料夾：{paths.home()}")
+    if sys.version_info < (3, 10):
+        _out("  ⚠ Python 版本太舊：最新的 yt-dlp 需要 Python 3.10 以上，3.9 只能停在 2025 年 10 月的版本，"
+             "網站改版後可能抓不到。請更新 a-Shell（或電腦的 Python）。")
     for name, engine in load_engines().items():
         ok, info = engine.available()
         _out(f"  {'✓' if ok else '✗'} {name}：{info}")
-    code = default_runner(["ffmpeg", "-version"]) if paths.is_ios() else (0 if shutil.which("ffmpeg") else 127)
+    if paths.is_ios():
+        code = os.system("ffmpeg -version > /dev/null 2>&1")        # a-Shell 內建的 ffmpeg；不要把版本資訊印滿畫面
+    else:
+        code = 0 if shutil.which("ffmpeg") else 127
     _out(f"  {'✓' if code == 0 else '·'} ffmpeg：{'可以合成高畫質影片' if code == 0 else '沒有（高畫質影片會改抓單一檔）'}")
     if check_network:
         _out(f"  {'✓' if network.online() else '✗'} 網路")
     found = [s.label for s in sites.SITES if cookie_file_for(s, cfg)]
     _out(f"  登入 cookies：{'、'.join(found) if found else '沒有（Instagram、Weverse 可能需要）'}")
     _out(f"  離線佇列：{len(queue.load())} 個；待存照片：{len([p for p in paths.inbox().iterdir() if media.is_media(p)])} 個")
+    return 0
+
+
+def cmd_history(n=20):
+    items = history.recent(n)
+    if not items:
+        _out("還沒有下載紀錄")
+        return 0
+    _out(f"最近 {len(items)} 筆下載：")
+    for it in items:
+        _out("  " + history.describe(it))
+    return 0
+
+
+def cmd_telegram(args, opener=None):
+    """python run.py telegram <token>：設定 Telegram 通知。python run.py telegram off：關掉。"""
+    cfg = config.load()
+    if not args:
+        _out("用法：python run.py telegram <bot token>　（先在 Telegram 對你的 bot 傳一句話）")
+        _out("關掉：python run.py telegram off")
+        _out(f"目前：{'已開啟' if notify.enabled(cfg) else '沒有開啟'}")
+        return 0
+    if args[0] in ("off", "關"):
+        config.save(config.set_values(cfg, ["telegram_token=", "telegram_chat_id="]))
+        _out("已關閉 Telegram 通知")
+        return 0
+    token = args[0].strip()
+    try:
+        chat = notify.find_chat_id(token, opener=opener)
+    except Exception as e:
+        _out(f"✗ 連不上 Telegram（{type(e).__name__}）：確認 token 正確、而且有網路")
+        return 1
+    if not chat:
+        _out("✗ 找不到聊天：請先在 Telegram 打開你的 bot、傳任意一句話，再執行一次")
+        return 1
+    cfg = config.set_values(cfg, [f"telegram_token={token}", f"telegram_chat_id={chat}"])
+    config.save(cfg)
+    ok = notify.send(cfg, "🐦‍⬛ Magpie 通知已開啟：之後下載完會傳到這裡", opener=opener)
+    _out("✓ Telegram 通知已開啟，已傳一則測試訊息" if ok else "⚠ 設定存好了，但測試訊息沒傳出去")
     return 0
 
 
@@ -174,13 +224,16 @@ def cmd_setup():
     missing = [n for n, e in load_engines().items() if not e.available()[0]]
     if missing:
         updater.upgrade_engines(log=_out)
-    app = paths.app_dir()
+    app, inbox = paths.app_dir(), paths.home() / "inbox"
+    if paths.is_ios() and not os.environ.get("MAGPIE_HOME"):
+        # 印短的寫法：a-Shell 的完整路徑（/private/var/mobile/Containers/…）重裝 a-Shell 後會變
+        app, inbox = "~/Documents/Magpie/app", "~/Documents/Magpie/inbox"
     _out("")
     _out(DISCLAIMER)
     _out("")
     _out("安裝好了。捷徑裡「Execute Command」要填的指令：")
     _out(f'  下載（在 App 裡執行）：python {app}/run.py --shortcut "（捷徑輸入）"')
-    _out(f"  存完照片後（在背景執行）：rm -f {paths.home()}/inbox/*")
+    _out(f"  存完照片後（在背景執行）：rm -f {inbox}/*")
     _out("詳細步驟見 README 的「設定捷徑」。")
     return 0
 
@@ -215,6 +268,10 @@ def main(argv=None):
         return cmd_doctor(check_network="--offline" not in unknown)
     if cmd == "update":
         return cmd_update(engines_too=not ns.no_engines)
+    if cmd == "history":
+        return cmd_history(int(rest[0]) if rest and rest[0].isdigit() else 20)
+    if cmd == "telegram":
+        return cmd_telegram(rest)
     if cmd == "setup":
         return cmd_setup()
     if cmd == "gui":
@@ -227,7 +284,7 @@ def main(argv=None):
         if "--selftest" in unknown:
             shot = next((u.split("=", 1)[1] for u in unknown if u.startswith("--screenshot=")), None)
             return gui.selftest(screenshot=shot, out=_out)
-        return gui.main()
+        return gui.main(flags=unknown)
     if cmd == "launch":
         from . import desktop
         return desktop.launch(out=_out)

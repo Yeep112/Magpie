@@ -38,7 +38,8 @@ OTHER = Site("other", "其他網站", (), ("ytdlp", "gallerydl", "ogmeta"))
 # 國家網域（pinterest.jp、pinterest.co.uk…）也要認得
 _PINTEREST_RE = re.compile(r"(^|\.)pinterest\.[a-z.]+$")
 
-_URL_RE = re.compile(r"https?://[^\s<>\"'，。、「」]+", re.IGNORECASE)
+# 結尾不能是引號：直的 " '，還有 iPhone「智慧型標點」換成的彎引號 “ ” ‘ ’
+_URL_RE = re.compile(r"https?://[^\s<>\"'“”‘’，。、「」]+", re.IGNORECASE)
 # 分享文字裡常見沒有 https:// 的短網址（pin.it/xxxx、youtu.be/xxxx）
 _BARE_RE = re.compile(r"(?<![\w/.])((?:pin\.it|youtu\.be|fb\.watch)/[\w\-]+)", re.IGNORECASE)
 
@@ -49,7 +50,7 @@ def extract_urls(text):
         return []
     found = []
     for m in _URL_RE.finditer(text):
-        found.append(m.group(0).rstrip(").,!?;:]}>」』）"))
+        found.append(m.group(0).rstrip(").,!?;:]}>」』）”’"))
     for m in _BARE_RE.finditer(text):
         found.append("https://" + m.group(1))
     out = []

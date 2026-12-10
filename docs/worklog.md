@@ -2,7 +2,30 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.2.1（2026-12-10）— 可以釘選到工作列｜狀態：已推 pending
+## v0.3.0（2026-12-10）— 最近下載、Telegram 通知、工作列右鍵選單、Mac 圖示｜狀態：已推 pending
+
+**為什麼**：使用者把上一版列的「可改進的地方」全部要做。另外 iPhone 實際走完整條流程（YouTube Short 1080×1920，
+H.264+AAC，iPhone 上 ffmpeg 合成成功；手機也自動更新到 v0.2.1），建捷徑時發現說明和實際畫面不同。
+
+**做了什麼**
+- `magpie/history.py`：最近下載紀錄（history.json，最多 300 筆，離線記下的也有一筆）；`run.py history`；電腦版「最近下載」視窗（雙擊開資料夾）。
+- `magpie/notify.py`：下載完傳 Telegram（可選）。`run.py telegram <token>` 自動找聊天 ID、傳測試訊息；token 只存在裝置的
+  config.json、設定清單不顯示；沒網路不傳；傳送失敗不影響下載。
+- `magpie/desktop.py`：Windows 工作列右鍵選單（Jump List，ICustomDestinationList）：下載剪貼簿裡的網址、補下載離線連結、
+  最近下載、開啟下載資料夾。捷徑紀錄 MARKER_VERSION 3，舊捷徑自動重建。`gui.main` 接 --grab-clipboard / --run-queue / --history。
+- `Magpie.app`：Mac 的 app 包（Info.plist、magpie.icns、啟動腳本找有 tkinter 的 Python → `run.py launch`），可以放進 Dock。
+- iPhone 一行安裝：`python -c "…exec(urlopen(install.py))"`（a-Shell 不支援 &&）；setup 印短路徑 `~/Documents/…`。
+- `docs/捷徑設定.md` 照使用者實際操作的畫面重寫（Get URLs 會自動帶出 Receive 區塊、a-Shell 的「Open the app… yes / no」、
+  If 會預選 File Size 要改成 File、Smart Punctuation 要關）；README 放上 iCloud 捷徑連結，一鍵加入。
+- `sites.extract_urls`：網址外面是彎引號 “ ” ‘ ’ 也認得。
+- `doctor`：Python < 3.10 時提醒（最新 yt-dlp 需要 3.10；使用者的 a-Shell 是 Python 3.13）；不再把 ffmpeg 版本資訊印滿畫面。
+
+**還沒做完**
+- Threads、Weverse、Instagram 等使用者用真的連結試過再補強。
+- iPhone 上直接匯出 cookies（目前要在電腦匯出再傳到手機）。
+- 電腦版同時開兩個 Magpie 視窗時不會合併成一個（從工作列右鍵選單點也會開新視窗）。
+
+## v0.2.1（2026-12-10）— 可以釘選到工作列｜狀態：已發佈
 
 **為什麼**：使用者要求電腦版「一樣要能釘選到工作列」。v0.2.0 的視窗有設程式 ID（AppUserModelID），但捷徑檔沒有；
 這樣釘選時 Windows 找不到對應的捷徑，會釘成 pythonw（Python 圖示、點了不會開 Magpie）。

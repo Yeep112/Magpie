@@ -1,6 +1,8 @@
 """Magpie 第一次安裝（在 iPhone 的 a-Shell 裡執行）。
 
-在 a-Shell 分兩次貼上、各按一次 Enter（a-Shell 不支援用 && 把指令接在一起）：
+在 a-Shell 貼上這一行（a-Shell 不支援用 && 把指令接在一起）：
+  python -c "import urllib.request as u;exec(u.urlopen('https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py').read())"
+或分兩次打：
   curl -L https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py -o install.py
   python install.py
 

@@ -1,0 +1,18 @@
+#!/bin/bash
+# Magpie.app：Mac 上雙擊打開 Magpie（可以拖進 Dock）。程式本身在這個 .app 旁邊（run.py 那一層）。
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+cd "$ROOT" || exit 1
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
+# 從 Finder 打開時 PATH 很短：直接找常見的 Python 位置，要有 tkinter（視窗）
+PY=""
+for c in "$HOME/anaconda3/bin/python" "$HOME/miniconda3/bin/python" \
+         /Library/Frameworks/Python.framework/Versions/Current/bin/python3 \
+         /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3 python3; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c "import tkinter" >/dev/null 2>&1; then PY="$c"; break; fi
+done
+if [ -n "$MAGPIE_APP_DRYRUN" ]; then echo "ROOT=$ROOT"; echo "PY=$PY"; exit 0; fi
+if [ -z "$PY" ]; then
+  osascript -e 'display alert "Magpie" message "找不到有 tkinter 的 Python。請安裝 python.org 或 Anaconda 的 Python。"'
+  exit 1
+fi
+exec "$PY" run.py launch

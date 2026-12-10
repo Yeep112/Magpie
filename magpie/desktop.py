@@ -3,6 +3,7 @@
 Magpie.bat（Windows）和 Magpie.command（Mac）都是呼叫：python run.py launch
 """
 import base64
+import json
 import os
 import subprocess
 import sys
@@ -54,14 +55,15 @@ def gui_python():
 
 
 APP_ID = "Yeep112.Magpie"          # 視窗和捷徑共用的程式 ID：釘選到工作列時才會用 Magpie 的圖示、點了打得開
-MARKER_VERSION = 2                 # 2 = 捷徑有程式 ID（v0.2.1 起）；舊的捷徑會自動重建
+MARKER_VERSION = 3                 # 2 = 捷徑有程式 ID（v0.2.1）；3 = 加上工作列右鍵選單（v0.3.0）；舊的會自動重建
 
 # 用 WScript.Shell 建捷徑，再用 Windows 的 IPropertyStore 寫入 System.AppUserModel.ID（WScript.Shell 做不到這一步）
-_PS_SCRIPT = r"""
+_PS_HEAD = r"""
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -TypeDefinition @'
 using System;
+using System.Text;
 using System.Runtime.InteropServices;
 public static class MagpieLnk {
   [ComImport, Guid("00021401-0000-0000-C000-000000000046")] class CShellLink {}
@@ -84,6 +86,77 @@ public static class MagpieLnk {
     [PreserveSig] int Commit();
   }
   static PROPERTYKEY Key() { var k = new PROPERTYKEY(); k.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); k.pid = 5; return k; }
+  [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IShellLinkW {
+    void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder f, int cch, IntPtr pfd, uint flags);
+    void GetIDList(out IntPtr ppidl); void SetIDList(IntPtr pidl);
+    void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder s, int cch);
+    void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string s);
+    void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder s, int cch);
+    void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string s);
+    void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder s, int cch);
+    void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string s);
+    void GetHotkey(out short k); void SetHotkey(short k);
+    void GetShowCmd(out int c); void SetShowCmd(int c);
+    void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder s, int cch, out int i);
+    void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string s, int i);
+    void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string s, uint r);
+    void Resolve(IntPtr hwnd, uint flags);
+    void SetPath([MarshalAs(UnmanagedType.LPWStr)] string s);
+  }
+  [ComImport, Guid("92CA9DCD-5622-4bba-A805-5E9F541BD8C9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IObjectArray { void GetCount(out uint c); void GetAt(uint i, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object o); }
+  [ComImport, Guid("5632b1a4-e38a-400a-928a-d4cd63230295"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IObjectCollection {
+    void GetCount(out uint c); void GetAt(uint i, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object o);
+    void AddObject([MarshalAs(UnmanagedType.Interface)] object o);
+    void AddFromArray([MarshalAs(UnmanagedType.Interface)] IObjectArray a);
+    void RemoveObjectAt(uint i); void Clear();
+  }
+  [ComImport, Guid("2d3468c1-36a7-43b6-ac24-d3f02fd9607a")] class CEnumerableObjectCollection {}
+  [ComImport, Guid("6332DEBF-87B5-4670-90C0-5E57B408A49E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface ICustomDestinationList {
+    void SetAppID([MarshalAs(UnmanagedType.LPWStr)] string id);
+    [PreserveSig] int BeginList(out uint max, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object removed);
+    [PreserveSig] int AppendCategory([MarshalAs(UnmanagedType.LPWStr)] string name, [MarshalAs(UnmanagedType.Interface)] IObjectArray a);
+    void AppendKnownCategory(int c);
+    [PreserveSig] int AddUserTasks([MarshalAs(UnmanagedType.Interface)] IObjectArray a);
+    [PreserveSig] int CommitList();
+    void GetRemovedDestinations(ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out object o);
+    void DeleteList([MarshalAs(UnmanagedType.LPWStr)] string id);
+    void AbortList();
+  }
+  [ComImport, Guid("77f10cf0-3db5-4966-b520-b7c54fd35ed6")] class CDestinationList {}
+
+  // 工作列圖示按右鍵出現的「工作」（Jump List）
+  public static string SetTasks(string appId, string[] titles, string[] targets, string[] args, string icon) {
+    var list = (ICustomDestinationList)new CDestinationList();
+    list.SetAppID(appId);
+    uint max; object removed; Guid iid = typeof(IObjectArray).GUID;
+    Marshal.ThrowExceptionForHR(list.BeginList(out max, ref iid, out removed));
+    var coll = (IObjectCollection)new CEnumerableObjectCollection();
+    var titleKey = new PROPERTYKEY(); titleKey.fmtid = new Guid("F29F85E0-4FF9-1068-AB91-08002B27B3D9"); titleKey.pid = 2;
+    for (int i = 0; i < titles.Length; i++) {
+      var link = (IShellLinkW)new CShellLink();
+      link.SetPath(targets[i]);
+      link.SetArguments(args[i]);
+      link.SetIconLocation(icon, 0);
+      link.SetDescription(titles[i]);
+      var store = (IPropertyStore)link;
+      var pv = new PROPVARIANT(); pv.vt = 31; pv.p = Marshal.StringToCoTaskMemUni(titles[i]);
+      try { Marshal.ThrowExceptionForHR(store.SetValue(ref titleKey, ref pv)); Marshal.ThrowExceptionForHR(store.Commit()); }
+      finally { Marshal.FreeCoTaskMem(pv.p); }
+      coll.AddObject(link);
+    }
+    Marshal.ThrowExceptionForHR(list.AddUserTasks((IObjectArray)coll));
+    Marshal.ThrowExceptionForHR(list.CommitList());
+    return "ok";
+  }
+  public static void DeleteTasks(string appId) {
+    var list = (ICustomDestinationList)new CDestinationList();
+    list.DeleteList(appId);
+  }
+
   public static string SetAppId(string path, string appId) {
     var link = (IPersistFile)new CShellLink();
     link.Load(path, 2);
@@ -103,6 +176,9 @@ public static class MagpieLnk {
   }
 }
 '@
+"""
+
+_PS_BODY = r"""
 $ws = New-Object -ComObject WScript.Shell
 $dirs = if ($env:MAGPIE_LNK_DIRS) { $env:MAGPIE_LNK_DIRS -split '\|' } else {
   @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) }
@@ -120,8 +196,47 @@ foreach ($dir in $dirs) {
   $id = [MagpieLnk]::SetAppId($p, $env:MAGPIE_APP_ID)
   $made += ($p + '|' + $id)
 }
+if ($env:MAGPIE_JUMP_JSON) {
+  try {
+    $t = $env:MAGPIE_JUMP_JSON | ConvertFrom-Json
+    $r = [MagpieLnk]::SetTasks($env:MAGPIE_APP_ID, [string[]]$t.titles, [string[]]$t.targets, [string[]]$t.args, $env:MAGPIE_LNK_ICON)
+    $made += ('jump|' + $r)
+  } catch { $made += ('jump|' + $_.Exception.Message) }
+}
 $made -join "`n"
 """
+
+
+_PS_SCRIPT = _PS_HEAD + _PS_BODY
+
+
+def _powershell(script, env):
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    return subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                           "-EncodedCommand", encoded], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def delete_jump_list(app_id=APP_ID):
+    """拿掉工作列右鍵選單（測試清理用）。"""
+    if not sys.platform.startswith("win"):
+        return False
+    p = _powershell(_PS_HEAD + "\n[MagpieLnk]::DeleteTasks($env:MAGPIE_APP_ID)\n", dict(os.environ, MAGPIE_APP_ID=app_id))
+    return p.returncode == 0
+
+
+def jump_tasks(root=ROOT):
+    """工作列圖示按右鍵的選單。"""
+    py = str(gui_python())
+    run = f'"{Path(root) / "run.py"}"'
+    explorer = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe")
+    tasks = [
+        ("下載剪貼簿裡的網址", py, f"{run} gui --grab-clipboard"),
+        ("補下載離線連結", py, f"{run} gui --run-queue"),
+        ("最近下載", py, f"{run} gui --history"),
+        ("開啟下載資料夾", explorer, f'"{paths.downloads()}"'),
+    ]
+    return {"titles": [t[0] for t in tasks], "targets": [t[1] for t in tasks], "args": [t[2] for t in tasks]}
 
 
 def shortcut_env(root=ROOT):
@@ -131,10 +246,11 @@ def shortcut_env(root=ROOT):
         "MAGPIE_LNK_DIR": str(root),
         "MAGPIE_LNK_ICON": str(Path(root) / "assets" / "magpie.ico"),
         "MAGPIE_APP_ID": APP_ID,
+        "MAGPIE_JUMP_JSON": json.dumps(jump_tasks(root), ensure_ascii=False),
     }
 
 
-def create_shortcuts(root=ROOT, out=print, folders=None, remember=True):
+def create_shortcuts(root=ROOT, out=print, folders=None, remember=True, app_id=APP_ID):
     """Windows：在桌面和開始選單建立有 Magpie 圖示、可以釘選到工作列的捷徑。回傳建立的路徑清單。
 
     folders：放捷徑的資料夾（測試用）；None = 桌面 + 開始選單。
@@ -142,31 +258,33 @@ def create_shortcuts(root=ROOT, out=print, folders=None, remember=True):
     if not sys.platform.startswith("win"):
         out("（桌面圖示目前只在 Windows 自動建立；Mac 請雙擊 Magpie.command）")
         return []
-    encoded = base64.b64encode(_PS_SCRIPT.encode("utf-16-le")).decode("ascii")
     env = dict(os.environ, **shortcut_env(root))
+    env["MAGPIE_APP_ID"] = app_id
     if folders:
         env["MAGPIE_LNK_DIRS"] = "|".join(str(f) for f in folders)
     try:
-        p = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                            "-EncodedCommand", encoded], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        p = _powershell(_PS_SCRIPT, env)
     except OSError as e:
         out(f"✗ 建立桌面圖示失敗：{e}")
         return []
     if p.returncode != 0:
         out("✗ 建立桌面圖示失敗：" + p.stderr.decode("utf-8", "replace").strip()[:500])
         return []
-    made, ids = [], []
+    made, ids, jump = [], [], ""
     for line in p.stdout.decode("utf-8", "replace").splitlines():
-        if "|" in line:
+        if line.startswith("jump|"):
+            jump = line.strip()[5:]
+        elif "|" in line:
             path, app_id = line.strip().rsplit("|", 1)
             made.append(path)
             ids.append(app_id)
-    if any(i != APP_ID for i in ids):
+    if jump and jump != "ok":
+        out(f"⚠ 工作列右鍵選單沒設定成功：{jump[:200]}")
+    if any(i != app_id for i in ids):
         out("⚠ 捷徑建好了，但沒寫進程式 ID：釘選到工作列可能會變成 Python 的圖示")
     if remember and made:
         jsonfile.write(paths.home() / MARKER, {"shortcuts": made, "target": env["MAGPIE_LNK_TARGET"],
-                                              "version": MARKER_VERSION, "app_id": ids})
+                                              "version": MARKER_VERSION, "app_id": ids, "jump": jump})
     for m in made:
         out(f"✓ 建立圖示：{m}")
     return made

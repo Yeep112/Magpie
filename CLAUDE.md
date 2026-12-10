@@ -20,12 +20,13 @@ iPhone 用的社群媒體下載器：在分享選單按「Magpie」→ a-Shell �
 
 1. **不執行遠端給的東西**：程式只能根據網址和本機設定決定要做什麼。不要讓任何網站或伺服器的回應決定執行指令、
    打開網址、重新開機等動作（參考對象 AIO Downloader 就是由伺服器下指令的設計，這正是我們重寫的原因）。
-2. **不放個人資料**（公開 repo）：cookies、config.json、下載的檔案都在使用者手機的 `~/Documents/Magpie`，永遠不進 repo。
+2. **不放個人資料**（公開 repo）：cookies、config.json（含 Telegram token）、history.json、下載的檔案都在使用者裝置的 `Documents/Magpie`，永遠不進 repo；token 不印在畫面上。
    不向使用者要密碼；需要登入的網站一律用使用者自己匯出的 cookies 檔。
 3. **Python 3.9 起都要能跑**（a-Shell 的 Python 版本會變）；不能用 match、`X | Y` 型別等新語法（測試會檢查）。
 4. **`magpie/` 只能 import 標準函式庫**；yt-dlp、gallery-dl 只能在引擎裡、函式裡 import，沒裝時要給中文提示，不能讓整個程式壞掉。
    tkinter 只能在 `gui.py` 的函式裡 import（手機的 a-Shell 沒有 tkinter）。電腦版視窗的排版改了要看雲端截圖（Windows、Mac），不能有東西被切掉。
-5. **iPhone 的限制**：a-Shell 的 ffmpeg、pip、open 是內建指令，不是檔案 —— subprocess 和 shutil.which 找不到，要用
+5. **a-Shell 的指令列不支援 `&&`、`;`**：給使用者的指令一行只能一個（一行安裝用 `python -c`）。
+   **iPhone 的限制**：a-Shell 的 ffmpeg、pip、open 是內建指令，不是檔案 —— subprocess 和 shutil.which 找不到，要用
    `os.system`（見 `engines.default_runner`、`cli._open_url`、`updater.upgrade_engines`）。
 6. 讀寫文字檔一定要 `encoding="utf-8"`（測試會檢查）。
 7. **免責聲明**：`magpie/legal.py`、`DISCLAIMER.md`、README 三處內容要一致；不要刪掉或弱化。

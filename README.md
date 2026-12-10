@@ -14,15 +14,17 @@
 ## 安裝（第一次，約 5 分鐘）
 
 1. App Store 安裝 **a-Shell**（免費。注意不是 a-Shell mini，mini 沒有 Python）。
-2. 打開 a-Shell，**分兩次**貼上、各按一次 Enter（a-Shell 不支援用 `&&` 把兩個指令接在一起）：
+2. 打開 a-Shell，貼上這**一行**、按 Enter：
    ```
-   curl -L https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py -o install.py
-   ```
-   ```
-   python install.py
+   python -c "import urllib.request as u;exec(u.urlopen('https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py').read())"
    ```
    會下載 Magpie、安裝下載引擎，最後顯示「安裝好了」。
-3. 照 [docs/捷徑設定.md](docs/捷徑設定.md) 建一個叫 **Magpie** 的捷徑（約 3 分鐘，只要做一次）。
+   （a-Shell 不支援 `&&`，所以不能用 `curl … && python …` 的寫法。也可以分兩次打：
+   `curl -L https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py -o install.py`，再打 `python install.py`。）
+3. **加入 Magpie 捷徑**：在 iPhone 上打開這個連結 → 按「加入捷徑」（Add Shortcut）：
+   https://www.icloud.com/shortcuts/4ba47e641ef34d32866008d8c0fe5a65
+   加入後打開捷徑檢查「Get contents of folder」那一步：如果資料夾是空的或要你選，選 **On My iPhone › a-Shell › Magpie › inbox**。
+   （想自己從頭建、或想知道每一步在做什麼：見 [docs/捷徑設定.md](docs/捷徑設定.md)。）
 
 ## 使用
 
@@ -87,9 +89,20 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 |---|---|
 | `python $APP/run.py <網址>` | 直接下載（不經過捷徑） |
 | `python $APP/run.py queue` | 看離線時記下的連結；`queue run` 立刻補下載；`queue clear` 清掉 |
-| `python $APP/run.py doctor` | 檢查環境：下載引擎、ffmpeg、網路、cookies |
+| `python $APP/run.py doctor` | 檢查環境：下載引擎、ffmpeg、網路、cookies、Python 版本 |
+| `python $APP/run.py history` | 最近下載紀錄（時間、網站、結果、檔案） |
+| `python $APP/run.py telegram <bot token>` | 下載完傳 Telegram 通知（見下面）；`telegram off` 關掉 |
 | `python $APP/run.py update` | 立刻更新 Magpie 和下載引擎（網站改版、突然抓不到時先試這個） |
 | `python $APP/run.py done` | 手動清空待存區（Magpie/inbox） |
+
+## 下載完傳 Telegram 通知（可選）
+
+用你自己的 Telegram bot（例如 @yeep_assistant_bot）在下載完傳一則訊息給你：
+1. 在 Telegram 打開你的 bot，傳任意一句話給它。
+2. 在 a-Shell（或電腦的命令列）打：`python ~/Documents/Magpie/app/run.py telegram 你的bot-token`
+   會自動找到你的聊天、傳一則測試訊息。
+- token 只存在這台裝置的設定檔，不會上傳到 GitHub；**不要把 token 貼到任何聊天或網頁裡**。
+- 沒網路時不傳（結果一樣記在「最近下載」）。
 
 ## 常見問題
 
@@ -108,8 +121,11 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 
 **釘選到工作列**：Magpie 開著的時候，在工作列的 Magpie 圖示按右鍵 →「釘選到工作列」。
 （或在開始選單找到 Magpie 按右鍵 →「釘選到工作列」。Windows 不讓程式自己釘選，要手動按一次。）
+**工作列右鍵選單**：在工作列的 Magpie 圖示按右鍵，可以直接「下載剪貼簿裡的網址」「補下載離線連結」「最近下載」「開啟下載資料夾」。
 
-視窗裡還有：畫質選擇、只要聲音、補下載離線連結、更新下載引擎、登入用 cookies 資料夾（電腦上可以直接把匯出的 cookies 存到這裡）。
+**Mac**：雙擊 `Magpie.app`（第一次可能要按右鍵 →「打開」）。把它拖進 Dock 就能固定在 Dock 上。
+
+視窗裡還有：最近下載、畫質選擇、只要聲音、補下載離線連結、更新下載引擎、登入用 cookies 資料夾（電腦上可以直接把匯出的 cookies 存到這裡）。
 圖示不見了：在 `D:\Magpie` 開命令列打 `python run.py desktop` 重新建立。
 
 ## 免責聲明

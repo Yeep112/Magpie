@@ -11,7 +11,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, cli, config, desktop, paths, queue as linkqueue, sites, updater
+from . import __version__, cli, config, desktop, history, paths, queue as linkqueue, sites, updater
 from .legal import DISCLAIMER
 
 QUALITY = (("最高畫質", "best"), ("1080p", "1080"), ("720p", "720"), ("480p", "480"))
@@ -213,17 +213,19 @@ class App:
         ttk = self.ttk
         f = ttk.Frame(self.root, padding=(16, 8, 16, 12))
         f.grid(row=4, column=0, sticky="ew")
-        f.columnconfigure(4, weight=1)
+        f.columnconfigure(5, weight=1)
+        self.history_btn = ttk.Button(f, text="最近下載", command=self.show_history)
+        self.history_btn.grid(row=0, column=0, padx=(0, 8))
         self.queue_btn = ttk.Button(f, text="補下載離線連結", command=self.run_queue)
-        self.queue_btn.grid(row=0, column=0)
+        self.queue_btn.grid(row=0, column=1)
         self.engines_btn = ttk.Button(f, text="更新下載引擎", command=self.update_engines)
-        self.engines_btn.grid(row=0, column=1, padx=(8, 0))
+        self.engines_btn.grid(row=0, column=2, padx=(8, 0))
         self.cookies_btn = ttk.Button(f, text="登入用 cookies 資料夾", command=lambda: open_folder(paths.cookies_dir()))
-        self.cookies_btn.grid(row=0, column=2, padx=(8, 0))
+        self.cookies_btn.grid(row=0, column=3, padx=(8, 0))
         self.legal_btn = ttk.Button(f, text="免責聲明", command=self.show_disclaimer)
-        self.legal_btn.grid(row=0, column=3, padx=(8, 0))
+        self.legal_btn.grid(row=0, column=4, padx=(8, 0))
         self.status = ttk.Label(f, text="待命中", style="Sub.TLabel", anchor="e")
-        self.status.grid(row=0, column=4, sticky="e")
+        self.status.grid(row=0, column=5, sticky="e")
 
     # ---- 動作 ----
     def log(self, msg, tag=None):
@@ -286,6 +288,71 @@ class App:
         self.worker.submit("engines")
         self._refresh_status()
 
+    def grab_clipboard(self):
+        """工作列右鍵「下載剪貼簿裡的網址」。"""
+        try:
+            text = self.root.clipboard_get()
+        except self.tk.TclError:
+            text = ""
+        urls = sites.extract_urls(text)
+        if not urls:
+            self.log("剪貼簿裡沒有網址：先複製 Instagram、YouTube…的網址", "err")
+            return
+        self.url_var.set(" ".join(urls))
+        self.download()
+
+    def show_history(self):
+        """最近下載的視窗：雙擊一列打開那個檔案所在的資料夾。"""
+        tk, ttk = self.tk, self.ttk
+        if getattr(self, "history_win", None) is not None and self.history_win.winfo_exists():
+            self.history_win.lift()
+            self._fill_history()
+            return
+        win = tk.Toplevel(self.root)
+        win.title("最近下載")
+        win.geometry("760x420")
+        win.minsize(520, 300)
+        win.columnconfigure(0, weight=1)
+        win.rowconfigure(0, weight=1)
+        cols = ("time", "status", "site", "files")
+        tree = ttk.Treeview(win, columns=cols, show="headings", selectmode="browse")
+        for col, title, width in (("time", "時間", 130), ("status", "結果", 90), ("site", "網站", 90),
+                                  ("files", "檔案 / 網址", 420)):
+            tree.heading(col, text=title)
+            tree.column(col, width=width, stretch=(col == "files"), anchor="w")
+        tree.grid(row=0, column=0, sticky="nsew", padx=(12, 0), pady=12)
+        sb = ttk.Scrollbar(win, orient="vertical", command=tree.yview)
+        sb.grid(row=0, column=1, sticky="ns", pady=12, padx=(0, 12))
+        tree.configure(yscrollcommand=sb.set)
+        bar = ttk.Frame(win, padding=(12, 0, 12, 12))
+        bar.grid(row=1, column=0, columnspan=2, sticky="ew")
+        bar.columnconfigure(0, weight=1)
+        ttk.Label(bar, text="雙擊一列：打開檔案所在的資料夾", style="Sub.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Button(bar, text="重新整理", command=self._fill_history).grid(row=0, column=1)
+        tree.bind("<Double-1>", self._open_history_item)
+        self.history_win, self.history_tree, self.history_scroll = win, tree, sb
+        self._fill_history()
+
+    def _fill_history(self):
+        tree = self.history_tree
+        tree.delete(*tree.get_children())
+        self._history_items = history.recent(300)
+        for i, it in enumerate(self._history_items):
+            files = it.get("files") or []
+            shown = "、".join(Path(f).name for f in files[:3]) + ("…" if len(files) > 3 else "")
+            tree.insert("", "end", iid=str(i), values=(it.get("time", ""),
+                                                        history.STATUS_TEXT.get(it.get("status"), it.get("status", "")),
+                                                        it.get("site", ""), shown or it.get("url", "")))
+
+    def _open_history_item(self, _event=None):
+        sel = self.history_tree.selection()
+        if not sel:
+            return
+        it = self._history_items[int(sel[0])]
+        files = [Path(f) for f in it.get("files") or []]
+        folder = next((f.parent for f in files if f.exists()), paths.downloads() / it.get("site", ""))
+        open_folder(folder)
+
     def show_disclaimer(self):
         from tkinter import messagebox
         messagebox.showinfo("免責聲明", DISCLAIMER, parent=self.root)
@@ -319,7 +386,7 @@ class App:
         rx, ry = self.root.winfo_rootx(), self.root.winfo_rooty()
         rw, rh = self.root.winfo_width(), self.root.winfo_height()
         names = ("url_entry", "paste_btn", "download_btn", "quality_box", "audio_chk", "folder_btn",
-                 "text", "scroll", "queue_btn", "engines_btn", "cookies_btn", "legal_btn", "status")
+                 "text", "scroll", "history_btn", "queue_btn", "engines_btn", "cookies_btn", "legal_btn", "status")
         bad = []
         for name in names:
             w = getattr(self, name)
@@ -330,7 +397,7 @@ class App:
         return bad
 
 
-def main():
+def main(flags=()):
     import tkinter as tk
     if sys.platform.startswith("win"):
         try:
@@ -344,7 +411,14 @@ def main():
             threading.Thread(target=desktop.create_shortcuts, kwargs={"out": lambda *_: None},
                              daemon=True).start()
     root = tk.Tk()
-    App(root)
+    app = App(root)
+    # 工作列右鍵選單（Jump List）帶進來的動作
+    if "--grab-clipboard" in flags:
+        root.after(600, app.grab_clipboard)
+    if "--run-queue" in flags:
+        root.after(600, app.run_queue)
+    if "--history" in flags:
+        root.after(300, app.show_history)
     root.mainloop()
     return 0
 
@@ -397,6 +471,17 @@ def selftest(screenshot=None, out=print):
         for _ in range(5):
             root.update()
             time.sleep(0.1)
+        app.show_history()
+        root.update()
+        time.sleep(0.2)
+        root.update()
+        if not app.history_tree.get_children():
+            problems.append("最近下載是空的（應該有剛才那一筆）")
+        hw = app.history_win
+        for w, name in ((app.history_tree, "history_tree"), (app.history_scroll, "history_scroll")):
+            if not w.winfo_ismapped() or w.winfo_rootx() + w.winfo_width() > hw.winfo_rootx() + hw.winfo_width() + 1:
+                problems.append(f"最近下載視窗被切掉：{name}")
+        hw.destroy()
         log = app.text.get("1.0", "end")
         if "✓" not in log:
             problems.append("下載沒有成功：\n" + log[-800:])

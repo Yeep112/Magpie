@@ -18,7 +18,11 @@ SETTINGS = {
     "use_cookies": (True, "Magpie/cookies 裡有該網站的 cookies 就用（Instagram、Weverse 等需要登入的網站）", None),
     "auto_update": (True, "有網路時每天檢查一次新版本，有就自動更新（只會拿你已經發佈到 main 的版本）", None),
     "max_title_length": (60, "檔名裡標題最多幾個字", None),
+    "telegram_token": ("", "Telegram bot 的 token：下載完傳通知給你（用 telegram 指令設定；留空 = 不傳）", None),
+    "telegram_chat_id": ("", "Telegram 要傳給誰（telegram 指令會自動找到）", None),
 }
+
+SECRET = ("telegram_token",)         # 顯示設定時不印出來
 
 DEFAULTS = {k: v[0] for k, v in SETTINGS.items()}
 
@@ -91,5 +95,7 @@ def describe(cfg):
     for key, (default, text, allowed) in SETTINGS.items():
         value = cfg.get(key, default)
         mark = "" if value == default else "（已改）"
+        if key in SECRET and value:
+            value, mark = "（已設定，不顯示）", ""
         lines.append(f"  {key} = {value}{mark}\n      {text}")
     return "\n".join(lines)
