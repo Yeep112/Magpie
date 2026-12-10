@@ -2,7 +2,36 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.3.0（2026-12-10）— 最近下載、Telegram 通知、工作列右鍵選單、Mac 圖示｜狀態：已推 pending
+## v0.4.0（2026-12-10）— 捷徑第 2 版：自己安裝 Magpie、版本提醒、通知顯示結果｜狀態：已推 pending
+
+**為什麼**：使用者想直接從手機把捷徑分享給別人。第 1 版捷徑分享出去，對方還要先在 a-Shell 貼安裝指令、
+而且「Get contents of folder」選的 inbox 資料夾到別人手機上會失效（inbox 也要裝好才存在）；捷徑本身也不會自動更新。
+
+**做了什麼**
+- `magpie/shortcut.py`（新）：`CURRENT_VERSION = 2`；捷徑要填的指令 `COMMAND`（一段 `python -c`）：有
+  `~/Documents/Magpie/app/run.py` 就直接跑（離線也行），沒有就下載 main 的 `install.py` 安裝。a-Shell 不支援 `&&`，
+  所以 `;` 都在 Python 的引號裡。`summarize`/`write_notice`：下載結果寫成 `Magpie/notice.txt` 一兩行，捷徑用
+  `cat`（Extension）拿來顯示通知。`remind_if_old`：第 1 版捷徑在 a-Shell 畫面提醒、一天停 6 秒一次。
+- `magpie/cli.py`：`--shortcut-version N`。從捷徑來時不管成功、沒有網址、還是程式出錯，最後一定 `open shortcuts://`
+  （以前「沒有找到網址」會直接結束，捷徑卡在等待返回）。每次先刪掉舊的 notice.txt。setup 改成指到 README 的捷徑連結。
+- `install.py`：可以從捷徑的指令 exec 進來；裝好後接著用捷徑的參數下載（`importlib.invalidate_caches()` 讓剛裝的
+  yt-dlp 找得到）；沒網路裝不了時，把網址記進 `queue.json`（和 magpie/queue.py 同格式）、寫 notice、跳回捷徑。
+- 新捷徑拿檔案：Apple 的「Get File from Folder」（資料夾 = a-Shell 本身，路徑 `Magpie/inbox`）→ Get Contents of Folder。
+  a-Shell 本身打開過就存在，所以可以設成「加入時的問題」（Import Question）讓對方加入時就選。
+- 沒用 a-Shell 自己的「Get File」動作（原本想的「不用選資料夾」的方法）：它只能讀 $SHORTCUTS 資料夾，而且 2026 年
+  iOS 27.2 有問題（a-Shell issue #1138：不勾 as a copy 會讓捷徑當掉、勾了大檔案會逾時；#1265：第二次執行拿不到檔案）。
+- 文件：`docs/捷徑設定.md` 改成第 2 版（從第 1 版改過去的步驟、Import Question、測試）；README「安裝」改成
+  裝 a-Shell → 加捷徑 → 分享，第一次自動安裝；`發佈與更新.md` 加「捷徑怎麼拿到新版」；docs/README.md 加 shortcut.py。
+- 測試 `tests/test_v040.py`：指令拆開後的樣子、文件和程式的指令一致、已安裝時 bootstrap 真的跑 run.py、
+  沒安裝時用假網路走完 下載 install.py → 安裝 → 接著執行、沒網路時記進佇列、版本提醒、notice 內容、出錯也跳回捷徑。
+
+**還沒做完**
+- 使用者要在手機上照 `docs/捷徑設定.md` 改好捷徑、重新分享，README 換上第 2 版的 iCloud 連結（目前寫「連結更新中」）。
+- a-Shell 實際解析這段 `python -c` 的情況只能在手機上確認（電腦上用 shlex 模擬）。
+- Import Question 能不能選「Folder」要在手機上看；不行的話對方要自己點一次資料夾。
+- 舊的待辦：Threads/Weverse/Instagram 真連結測試、iPhone 匯出 cookies、電腦版單一視窗。
+
+## v0.3.0（2026-12-10）— 最近下載、Telegram 通知、工作列右鍵選單、Mac 圖示｜狀態：已發佈
 
 **為什麼**：使用者把上一版列的「可改進的地方」全部要做。另外 iPhone 實際走完整條流程（YouTube Short 1080×1920，
 H.264+AAC，iPhone 上 ffmpeg 合成成功；手機也自動更新到 v0.2.1），建捷徑時發現說明和實際畫面不同。

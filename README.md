@@ -11,20 +11,24 @@
 
 ---
 
-## 安裝（第一次，約 5 分鐘）
+## 安裝（第一次，約 3 分鐘）
 
-1. App Store 安裝 **a-Shell**（免費。注意不是 a-Shell mini，mini 沒有 Python）。
-2. 打開 a-Shell，貼上這**一行**、按 Enter：
+1. App Store 安裝 **a-Shell**（免費。注意不是 a-Shell mini，mini 沒有 Python），**打開一次**再關掉。
+2. **加入 Magpie 捷徑**：在 iPhone 上打開捷徑的 iCloud 連結 → 按「加入捷徑」（Add Shortcut）。
+   問你資料夾時，選 **我的 iPhone › a-Shell**（選 a-Shell 本身，右上角「打開」）。
+   - 第 2 版捷徑（會自動安裝 Magpie）：**連結更新中**，開發者重新分享後會放在這裡。
+   - 第 1 版捷徑（要先做下面第 4 步的手動安裝）：https://www.icloud.com/shortcuts/4ba47e641ef34d32866008d8c0fe5a65
+3. 在任何 app 按「分享」→「Magpie」。**第一次會自動安裝 Magpie**（要網路，約 1～2 分鐘，會看到 a-Shell 在跑），裝好接著下載。
+   第一次跳出的「允許…？」（a-Shell、照片、檔案）都選允許。
+4. （只有自動安裝失敗、或用第 1 版捷徑時）手動安裝：打開 a-Shell，貼上這**一行**、按 Enter：
    ```
    python -c "import urllib.request as u;exec(u.urlopen('https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py').read())"
    ```
-   會下載 Magpie、安裝下載引擎，最後顯示「安裝好了」。
-   （a-Shell 不支援 `&&`，所以不能用 `curl … && python …` 的寫法。也可以分兩次打：
-   `curl -L https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py -o install.py`，再打 `python install.py`。）
-3. **加入 Magpie 捷徑**：在 iPhone 上打開這個連結 → 按「加入捷徑」（Add Shortcut）：
-   https://www.icloud.com/shortcuts/4ba47e641ef34d32866008d8c0fe5a65
-   加入後打開捷徑檢查「Get contents of folder」那一步：如果資料夾是空的或要你選，選 **On My iPhone › a-Shell › Magpie › inbox**。
-   （想自己從頭建、或想知道每一步在做什麼：見 [docs/捷徑設定.md](docs/捷徑設定.md)。）
+   （a-Shell 不支援 `&&`，所以不能用 `curl … && python …` 的寫法。）
+
+加入捷徑後如果沒有問資料夾：打開捷徑，點「Get File from Folder」那一步的資料夾，選 **我的 iPhone › a-Shell**。
+想自己從頭建、或想知道每一步在做什麼：見 [docs/捷徑設定.md](docs/捷徑設定.md)。
+捷徑有新版時，Magpie 會提醒你「請重新加入新的捷徑」，回到這裡加入新的連結就好（舊的刪掉）。
 
 ## 使用
 
@@ -109,7 +113,8 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 
 分享這個網頁給對方就好：**https://github.com/Yeep112/Magpie**。更新都由開發者發佈，大家自動拿到同一個版本。
 
-- **iPhone**：照上面「安裝」的 3 步（App Store 裝 a-Shell → 貼一行安裝指令 → 點 iCloud 連結加入捷徑）。
+- **iPhone**：照上面「安裝」：App Store 裝 a-Shell 並打開一次 → 點 iCloud 連結加入捷徑 → 分享任何東西給 Magpie，第一次會自動安裝。
+  也可以直接在手機上把捷徑分享給對方（捷徑 → 分享 → 拷貝 iCloud 連結），對方一樣要先裝 a-Shell。
 - **Windows / Mac 電腦（不需要 GitHub 帳號）**：
   1. 下載 **https://github.com/Yeep112/Magpie/archive/refs/heads/main.zip**，解壓縮到一個固定的位置（例如 文件 或 D 槽，**不要放在「下載」之後又移動**）。
   2. Windows：雙擊 `Magpie.bat`（第一次會安裝下載引擎、在桌面建立 Magpie 圖示）。Mac：在 `Magpie.app` 上按右鍵 →「打開」。
@@ -122,7 +127,7 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 
 | | 怎麼更新 |
 |---|---|
-| **iPhone** | 自動：有網路時每天檢查一次，有新版就自己更新（設定 `auto_update`）。立刻更新：在 a-Shell 打 `python ~/Documents/Magpie/app/run.py update`（也會更新 yt-dlp、gallery-dl）。 |
+| **iPhone** | 自動：有網路時每天檢查一次，有新版就自己更新（設定 `auto_update`）。立刻更新：在 a-Shell 打 `python ~/Documents/Magpie/app/run.py update`（也會更新 yt-dlp、gallery-dl）。**捷徑本身不會自動更新**：捷徑有新版時 Magpie 會提醒，照「安裝」第 2 步重新加入。 |
 | **電腦（開發者）** | 雙擊 `D:\Magpie\收更新.bat`：確認雲端測試 → 在電腦上再測一次 → 發佈。發佈完 `D:\Magpie` 就是新版，關掉 Magpie 視窗再打開即可。 |
 | **電腦（其他人，下載 zip 的）** | 自動：Magpie 視窗打開時每天檢查一次，有新版就更新，提示「關掉再打開」。立刻更新：在 Magpie 資料夾開命令列打 `python run.py update`。 |
 | **電腦（其他人，用 GitHub Desktop 的）** | Fetch / Pull 拿 main 的最新版。 |
@@ -133,7 +138,8 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 
 Magpie 自己會清，不會越用越肥：
 - **下載暫存**（`Magpie/tmp`）：每次下載完就刪掉；下載被中斷留下的（例如 iPhone 把 a-Shell 關掉），下次下載時自動清掉超過 1 小時的。
-- **待存照片**（`Magpie/inbox`）：捷徑存進照片後立刻清空（捷徑最後那個 `rm`）。
+- **待存照片**（`Magpie/inbox`）：捷徑存進照片後立刻清空（捷徑裡的 `rm`）。
+- **給捷徑的結果**（`Magpie/notice.txt`）：只有一兩行字，每次下載都換成新的。
 - **最近下載**只留 300 筆、**離線佇列**成功就拿掉。
 - 想手動全部清掉：`python ~/Documents/Magpie/app/run.py clean`（不會動下載好的檔案）。
 

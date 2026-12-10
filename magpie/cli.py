@@ -22,6 +22,7 @@ import shutil
 import sys
 
 from . import __version__, config, core, history, media, network, notify, paths, queue, sites, updater
+from . import shortcut as ios_shortcut
 from .legal import DISCLAIMER
 
 HELP = __doc__
@@ -43,9 +44,26 @@ def _open_url(url):
     return False
 
 
-def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None, out=None, cfg=None):
+def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None, out=None, cfg=None,
+             shortcut_version=None):
+    """下載。shortcut=True（從 iPhone 捷徑來）時，不管成功、失敗或出錯，最後一定跳回捷徑，捷徑才不會卡在「等待返回」。"""
     out = out or _out
-    log = log or out
+    version = ios_shortcut.version_of(shortcut, shortcut_version) if (shortcut or shortcut_version) else 0
+    if version:
+        ios_shortcut.clear_notice()                     # 舊的結果不要被捷徑當成這次的
+    try:
+        return _grab(texts, version, is_online, engines, log or out, out, cfg)
+    except Exception as e:
+        if version:
+            ios_shortcut.write_notice(f"✗ Magpie 出錯：{type(e).__name__}: {str(e)[:150]}")
+        raise
+    finally:
+        if version:
+            ios_shortcut.remind_if_old(version, out)
+            _open_url("shortcuts://")                # 回到捷徑，讓它接著把檔案存進照片
+
+
+def _grab(texts, version, is_online, engines, log, out, cfg):
     is_online = is_online or network.online
     cfg = cfg if cfg is not None else config.load()
     urls = []
@@ -53,6 +71,8 @@ def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None, out=
         urls.extend(u for u in sites.extract_urls(t) if u not in urls)
     if not urls:
         out("沒有找到網址。用法：python run.py <網址>（說明：python run.py help）")
+        if version:
+            ios_shortcut.write_notice(ios_shortcut.summarize([], 0, version, no_urls=True))
         return 2
 
     core.cleanup_tmp()                                     # 上次被中斷留下的暫存（超過 1 小時的）
@@ -93,8 +113,8 @@ def cmd_grab(texts, shortcut=False, is_online=None, engines=None, log=None, out=
     n_inbox = len([p for p in paths.inbox().iterdir() if media.is_media(p)])
     if n_inbox:
         out(f"→ {n_inbox} 個檔案在 Magpie/inbox，等捷徑存進照片")
-    if shortcut:
-        _open_url("shortcuts://")                    # 回到捷徑，讓它接著把檔案存進照片
+    if version:
+        ios_shortcut.write_notice(ios_shortcut.summarize(results, n_inbox, version))
     failed = [r for r in results if r.status in ("failed", "need_login") and r.url in urls]
     return 1 if failed else 0
 
@@ -244,17 +264,18 @@ def cmd_setup():
     _out("")
     _out(DISCLAIMER)
     _out("")
-    _out("安裝好了。捷徑裡「Execute Command」要填的指令：")
-    _out(f'  下載（在 App 裡執行）：python {app}/run.py --shortcut "（捷徑輸入）"')
-    _out(f"  存完照片後（在背景執行）：rm -f {inbox}/*")
-    _out("詳細步驟見 README 的「設定捷徑」。")
+    _out("安裝好了。")
+    _out(f"還沒加入「Magpie」捷徑的話，打開這頁按裡面的捷徑連結：{ios_shortcut.UPDATE_PAGE}")
+    _out("自己做捷徑：步驟和要填的指令在 docs/捷徑設定.md。")
+    _out(f"（資料夾：程式 {app}，等存進照片的檔案 {inbox}）")
     return 0
 
 
 def build_parser():
     p = argparse.ArgumentParser(prog="magpie", add_help=False)
     p.add_argument("args", nargs="*")
-    p.add_argument("--shortcut", action="store_true", help="從捷徑呼叫：下載完回到捷徑")
+    p.add_argument("--shortcut", action="store_true", help="從捷徑呼叫：下載完回到捷徑（第 1 版捷徑）")
+    p.add_argument("--shortcut-version", type=int, default=0, help="捷徑的版本（第 2 版起），舊的會提醒更新")
     p.add_argument("--no-engines", action="store_true", help="update 時不更新 yt-dlp / gallery-dl")
     p.add_argument("-h", "--help", action="store_true")
     return p
@@ -306,4 +327,4 @@ def main(argv=None):
     if cmd == "desktop":
         from . import desktop
         return 0 if desktop.create_shortcuts(out=_out) else 1
-    return cmd_grab(args, shortcut=ns.shortcut)
+    return cmd_grab(args, shortcut=ns.shortcut, shortcut_version=ns.shortcut_version)
