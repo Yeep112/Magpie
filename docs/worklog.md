@@ -47,6 +47,9 @@
 - 使用者要「下載的檔案全部放進照片，不論一個或多個；存之前還是要問（選擇清單保留），只是存放位置改」：
   `magpie/convert.py`（新）：iPhone + save_to=photos 時，webm / mkv 先轉 mp4（h264_videotoolbox → libx264 → -c:v copy，音訊轉 aac），
   avif / bmp 轉 jpg，再放進 inbox；轉失敗留原檔放「檔案」。純聲音照片收不了，維持放「檔案」。捷徑不用改。測試在 tests/test_v050.py。
+- 轉檔進度（使用者要求）：`convert.probe_duration()` 用 ffprobe 把長度寫進暫存檔再讀（`default_runner` / `Job.run` 新增
+  `stdout_path`，iPhone 用 `> 檔案` 轉向）；ffmpeg 加 `-nostats -progress <檔案>`，背景執行緒每 2 秒讀 out_time_us，印
+  「轉檔中 35%（1:10 / 3:20）」，不知道長度就印「已轉 m:ss」；轉完印花了多久。暫存檔都會刪。
 - 資料夾的 Import Question（Get File from Folder 的 Folder）：使用者在「Choose a Parameter」清單往下時清單自己關掉
   （可能是往下拉關掉了 sheet，也可能這個欄位不能當問題），不確定有沒有加成；README 保留「沒有問資料夾就自己選一次」。
 - 照片 app 是否照 EXIF / creation_time 排序要在手機上確認。

@@ -48,22 +48,32 @@ class Job:
     run_command: object = None          # 執行外部指令（ffmpeg）的函式；None = 用 default_runner
     notes: list = field(default_factory=list)
 
-    def run(self, args):
-        return (self.run_command or default_runner)(args)
+    def run(self, args, stdout_path=None):
+        runner = self.run_command or default_runner
+        if stdout_path is None:
+            return runner(args)
+        return runner(args, stdout_path=stdout_path)
 
 
-def default_runner(args):
-    """執行外部指令，回傳結束碼。
+def default_runner(args, stdout_path=None):
+    """執行外部指令，回傳結束碼。stdout_path：把輸出寫進這個檔案（例如 ffprobe 的影片長度）。
 
     iPhone（a-Shell）：ffmpeg 是 a-Shell 內建的指令，不是一個檔案，subprocess 找不到；要用 os.system 交給 a-Shell。
     電腦：一般的 subprocess；PATH 裡沒有這個程式就回傳 127。
     """
     if paths.is_ios():
-        return os.system(" ".join(shlex.quote(str(a)) for a in args))
+        cmd = " ".join(shlex.quote(str(a)) for a in args)
+        if stdout_path:
+            cmd += " > " + shlex.quote(str(stdout_path))
+        return os.system(cmd)
     exe = shutil.which(str(args[0]))
     if not exe:
         return 127
     try:
+        if stdout_path:
+            with open(stdout_path, "wb") as out:
+                return subprocess.run([exe] + [str(a) for a in args[1:]], stdout=out,
+                                      stderr=subprocess.PIPE).returncode
         return subprocess.run([exe] + [str(a) for a in args[1:]], stdout=subprocess.DEVNULL,
                               stderr=subprocess.PIPE).returncode
     except OSError:

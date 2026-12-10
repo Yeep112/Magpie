@@ -200,6 +200,59 @@ class ConvertTest(TempHome):
         self.assertEqual(convert.to_photos_format(src, lambda a: 1), src)
         self.assertEqual([p.name for p in self.home.iterdir()], ["clip.mkv"])
 
+    def test_progress_messages(self):
+        from magpie import convert
+        prog = self.home / "p.txt"
+        prog.write_text("frame=10\nout_time_us=70000000\nprogress=continue\n", encoding="utf-8")
+        self.assertEqual(convert.read_progress(prog), 70.0)
+        said = []
+        p = convert._Progress(str(prog), 200, said.append)
+        p.tick()
+        p.tick()                                                   # 沒變就不重複印
+        self.assertEqual(said, ["  轉檔中 35%（1:10 / 3:20）"])
+        p2 = convert._Progress(str(prog), 0, said.append)
+        p2.tick()
+        self.assertEqual(said[-1], "  轉檔中（已轉 1:10）")
+
+    def test_probe_duration(self):
+        from magpie import convert
+        src = self.home / "v.webm"
+        src.write_bytes(b"x")
+
+        def run(args, stdout_path=None):
+            Path(stdout_path).write_text("123.4\n", encoding="utf-8")
+            return 0
+        self.assertEqual(convert.probe_duration(src, run), 123.4)
+        self.assertEqual(convert.probe_duration(src, lambda a: 0), 0)            # 不收 stdout_path 的 run
+        self.assertEqual(sorted(x.name for x in self.home.iterdir()), ["v.webm"])  # 暫存檔都清掉
+
+    def test_conversion_shows_progress(self):
+        from magpie import convert
+        src = self.home / "long.mkv"
+        src.write_bytes(b"x")
+        said = []
+
+        def run(args, stdout_path=None):
+            if stdout_path:
+                Path(stdout_path).write_text("200\n", encoding="utf-8")
+                return 0
+            prog = args[args.index("-progress") + 1]
+            Path(prog).write_text("out_time_us=100000000\n", encoding="utf-8")
+            time.sleep(0.15)
+            Path(args[-1]).write_bytes(b"mp4")
+            return 0
+        orig = convert._Progress.__init__
+
+        def fast(self, path, total, log, every=2.0):
+            orig(self, path, total, log, every=0.05)
+        with mock.patch.object(convert._Progress, "__init__", fast):
+            out = convert.to_photos_format(src, run, said.append)
+        self.assertEqual(out.suffix, ".mp4")
+        self.assertTrue(any("影片 3:20" in x for x in said))
+        self.assertTrue(any("轉檔中 50%" in x for x in said))
+        self.assertTrue(any("完成" in x for x in said))
+        self.assertEqual(sorted(x.name for x in self.home.iterdir()), ["long.mp4"])
+
     def test_audio_untouched(self):
         from magpie import convert
         self.assertFalse(convert.needs_convert("a.m4a"))
