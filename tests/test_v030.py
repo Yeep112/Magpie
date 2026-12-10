@@ -255,3 +255,55 @@ class CleanupTest(TempHome):
             run(cli.cmd_grab, ["https://youtu.be/x"], is_online=online,
                 engines={"ytdlp": FakeEngine("ytdlp", files=["a.mp4"])})
         self.assertFalse(old.exists())
+
+
+class OtherUsersUpdateTest(TempHome):
+    """其他使用者的電腦（下載 zip、沒有 git）：從你發佈的 main 自動更新。"""
+
+    def zip_bytes(self, version):
+        import zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("Magpie-main/run.py", "print('new')\n")
+            zf.writestr("Magpie-main/magpie/__init__.py", f'__version__ = "{version}"\n')
+        return buf.getvalue()
+
+    def test_inplace_update_while_running(self):
+        from magpie import updater
+        app = self.home / "Magpie-main"
+        (app / "magpie").mkdir(parents=True)
+        (app / "run.py").write_text("print('old')\n", encoding="utf-8")
+        (app / "magpie" / "__init__.py").write_text('__version__ = "0.1.0"\n', encoding="utf-8")
+        (app / "keep.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(updater.install_zip(self.zip_bytes("9.0.0"), app, inplace=True), "9.0.0")
+        self.assertIn("new", (app / "run.py").read_text(encoding="utf-8"))
+        self.assertTrue((app / "keep.txt").exists())
+        self.assertFalse((self.home / "Magpie-main.new").exists())          # 暫存清掉了
+
+    def test_startup_check_tells_user_to_restart(self):
+        from magpie import updater
+        app = self.home / "app"
+        (app / "magpie").mkdir(parents=True)
+        (app / "run.py").write_text("x", encoding="utf-8")
+        (app / "magpie" / "__init__.py").write_text('__version__ = "0.0.1"\n', encoding="utf-8")
+
+        def fetch(url, timeout=30):
+            if url == updater.RELEASE_URL:
+                return json.dumps({"version": "9.0.0", "notes": ["新東西"]}).encode("utf-8")
+            return self.zip_bytes("9.0.0")
+        said = []
+        with mock.patch("magpie.updater.upgrade_engines", return_value=True):
+            msg = updater.startup_check({"auto_update": True}, online, said.append, fetch=fetch, root=app)
+        self.assertIn("9.0.0", msg)
+        self.assertTrue(any("再打開" in s for s in said))
+        said.clear()
+        self.assertIsNone(updater.startup_check({"auto_update": True}, online, said.append, fetch=fetch, root=app))
+        self.assertEqual(said, [])                                           # 今天已經檢查過了
+
+    def test_owner_git_folder_never_self_updates(self):
+        from magpie import updater
+        (self.home / ".git").mkdir()
+        said = []
+        self.assertIsNone(updater.startup_check({"auto_update": True}, online, said.append,
+                                                fetch=lambda *a, **k: b"{}", root=self.home))
+        self.assertEqual(said, [])

@@ -11,7 +11,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, cli, config, desktop, history, paths, queue as linkqueue, sites, updater
+from . import __version__, cli, config, desktop, history, network, paths, queue as linkqueue, sites, updater
 from .legal import DISCLAIMER
 
 QUALITY = (("最高畫質", "best"), ("1080p", "1080"), ("720p", "720"), ("480p", "480"))
@@ -89,7 +89,7 @@ class Worker:
 
 
 class App:
-    def __init__(self, root, worker=None):
+    def __init__(self, root, worker=None, check_updates=False):
         import tkinter as tk
         from tkinter import font as tkfont
         from tkinter import ttk
@@ -132,6 +132,10 @@ class App:
         if missing:
             self.log(f"⚠ 還沒安裝 {'、'.join(missing)}：按下面的「更新下載引擎」安裝（需要網路）", "err")
         self._refresh_queue()
+        if check_updates:
+            # 其他使用者的電腦（不是 git 資料夾）：每天在背景檢查一次你發佈的新版
+            threading.Thread(target=updater.startup_check, args=(self.cfg, network.online, self.worker.say),
+                             daemon=True).start()
         root.after(150, self._poll)
         root.after(400, self.autofill_clipboard)
         root.bind("<FocusIn>", lambda e: self.autofill_clipboard())
@@ -411,7 +415,7 @@ def main(flags=()):
             threading.Thread(target=desktop.create_shortcuts, kwargs={"out": lambda *_: None},
                              daemon=True).start()
     root = tk.Tk()
-    app = App(root)
+    app = App(root, check_updates=True)
     # 工作列右鍵選單（Jump List）帶進來的動作
     if "--grab-clipboard" in flags:
         root.after(600, app.grab_clipboard)

@@ -20,6 +20,8 @@ H.264+AAC，iPhone 上 ffmpeg 合成成功；手機也自動更新到 v0.2.1）�
 - `sites.extract_urls`：網址外面是彎引號 “ ” ‘ ’ 也認得。
 - 暫存清理：`core.cleanup_tmp()` 每次下載前清掉被中斷留下、超過 1 小時的 `Magpie/tmp`；新增 `run.py clean`（全部暫存、壞掉的設定備份；不動 downloads、inbox）。
 - 使用者要求「更新相關、清暫存都要放進 repo」：README 加「怎麼更新」「暫存檔和清理」；CLAUDE.md、AGENTS.md 加規則；`發佈與更新.md` 加版本號、更新說明、暫存檔段落。
+- 使用者要讓其他人也能用、由他這邊更新：README 加「給其他人用」（iPhone 3 步、電腦下載 zip）；電腦版（非 git 資料夾）視窗打開時
+  在背景每天檢查一次 main（`updater.startup_check`），Windows 用「直接蓋過去」的方式更新（執行中的資料夾不能改名）；`發佈與更新.md` 加「其他使用者怎麼拿到新版」。
 - `doctor`：Python < 3.10 時提醒（最新 yt-dlp 需要 3.10；使用者的 a-Shell 是 Python 3.13）；不再把 ffmpeg 版本資訊印滿畫面。
 
 **還沒做完**

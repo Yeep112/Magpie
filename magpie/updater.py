@@ -1,4 +1,4 @@
-"""手機上的自動更新：從 GitHub 的 main 抓新版（main 上只有你用 收更新.bat 發佈過、測試全過的版本）。
+"""自動更新（手機，和沒有用 git 的電腦）：從 GitHub 的 main 抓新版（main 上只有你用 收更新.bat 發佈過、測試全過的版本）。
 
 - 有網路時每天最多檢查一次（設定 auto_update），有新版就換掉 Magpie/app 裡的程式；設定和下載的檔案不會動。
 - 換到一半失敗會恢復成舊版。
@@ -56,7 +56,7 @@ def version_in(folder):
     return m.group(1) if m else None
 
 
-def install_zip(data, target):
+def install_zip(data, target, inplace=None):
     """把 GitHub 的 zip（Magpie-main/…）裝到 target。先解到旁邊的暫存資料夾、檢查過再換；失敗恢復舊版。回傳新版本號。"""
     target = Path(target)
     staging = target.with_name(target.name + ".new")
@@ -81,6 +81,15 @@ def install_zip(data, target):
         shutil.rmtree(staging, ignore_errors=True)
         raise RuntimeError("下載的檔案不完整（找不到 run.py）")
     new_version = version_in(staging)
+    if inplace is None:
+        inplace = sys.platform.startswith("win")
+    if inplace:
+        # Windows：Magpie 正在跑時，它的資料夾不能改名（「資料夾使用中」），改成直接把新檔案蓋上去
+        try:
+            shutil.copytree(str(staging), str(target), dirs_exist_ok=True)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+        return new_version
     try:
         if target.exists():
             target.rename(backup)
@@ -145,6 +154,15 @@ def auto_update_due(now=None):
 
 def mark_checked(now=None):
     jsonfile.write(_state_path(), {"last_check": time.time() if now is None else now})
+
+
+def startup_check(cfg, is_online, say, fetch=_fetch, root=None):
+    """電腦版視窗打開時在背景做：到了該檢查的時間就檢查，有新版就更新，告訴使用者重開才會生效。"""
+    msg = maybe_auto_update(cfg, is_online, fetch=fetch, root=root)
+    if msg:
+        say(f"⇪ {msg}")
+        say("→ 關掉 Magpie 再打開，就是新版")
+    return msg
 
 
 def maybe_auto_update(cfg, is_online, log=print, fetch=_fetch, root=None):

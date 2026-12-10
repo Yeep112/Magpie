@@ -36,6 +36,13 @@ iPhone 用的社群媒體下載器：在分享選單按「Magpie」→ a-Shell �
 7. **免責聲明**：`magpie/legal.py`、`DISCLAIMER.md`、README 三處內容要一致；不要刪掉或弱化。
 8. 新功能要有測試（`tests/`，用 unittest，不需要 pytest）；不能在測試裡真的連網下載。
 
+## 其他使用者
+
+Magpie 是公開的，別人也會用（iPhone 從 main 自動更新；電腦下載 zip、從 main 自動更新）。所以：
+- main 上的每一版都會直接到別人的裝置：只能透過 收更新.bat 發佈，雲端和使用者電腦兩邊測試都要過。
+- 介面、訊息、說明要讓沒看過程式的人也看得懂；不要寫死使用者自己的路徑（例如 D:\Magpie 只能出現在開發者說明裡）。
+- 不能收集其他使用者的任何資料。
+
 ## 架構
 
 見 `docs/README.md`。要支援新網站：`magpie/sites.py` 加一筆；新的下載方式：`magpie/engines/` 加一個模組。

@@ -105,13 +105,27 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 - token 只存在這台裝置的設定檔，不會上傳到 GitHub；**不要把 token 貼到任何聊天或網頁裡**。
 - 沒網路時不傳（結果一樣記在「最近下載」）。
 
+## 給其他人用
+
+分享這個網頁給對方就好：**https://github.com/Yeep112/Magpie**。更新都由開發者發佈，大家自動拿到同一個版本。
+
+- **iPhone**：照上面「安裝」的 3 步（App Store 裝 a-Shell → 貼一行安裝指令 → 點 iCloud 連結加入捷徑）。
+- **Windows / Mac 電腦（不需要 GitHub 帳號）**：
+  1. 下載 **https://github.com/Yeep112/Magpie/archive/refs/heads/main.zip**，解壓縮到一個固定的位置（例如 文件 或 D 槽，**不要放在「下載」之後又移動**）。
+  2. Windows：雙擊 `Magpie.bat`（第一次會安裝下載引擎、在桌面建立 Magpie 圖示）。Mac：在 `Magpie.app` 上按右鍵 →「打開」。
+  3. 之後點桌面圖示就好。Magpie 每天會自己檢查新版，更新完會提示「關掉再打開」。
+- 需要先裝好 Python（Windows 建議 python.org 或 Anaconda）。
+- 每個人用自己的 cookies 登入、資料都在自己的裝置上，不會傳給開發者。
+- 使用前請看 [免責聲明](#免責聲明)。
+
 ## 怎麼更新
 
 | | 怎麼更新 |
 |---|---|
 | **iPhone** | 自動：有網路時每天檢查一次，有新版就自己更新（設定 `auto_update`）。立刻更新：在 a-Shell 打 `python ~/Documents/Magpie/app/run.py update`（也會更新 yt-dlp、gallery-dl）。 |
 | **電腦（開發者）** | 雙擊 `D:\Magpie\收更新.bat`：確認雲端測試 → 在電腦上再測一次 → 發佈。發佈完 `D:\Magpie` 就是新版，關掉 Magpie 視窗再打開即可。 |
-| **電腦（其他人）** | 用 GitHub Desktop 的 Fetch / Pull 拿 main 的最新版。 |
+| **電腦（其他人，下載 zip 的）** | 自動：Magpie 視窗打開時每天檢查一次，有新版就更新，提示「關掉再打開」。立刻更新：在 Magpie 資料夾開命令列打 `python run.py update`。 |
+| **電腦（其他人，用 GitHub Desktop 的）** | Fetch / Pull 拿 main 的最新版。 |
 
 手機和其他人只會拿到 main 上的版本，也就是開發者用 收更新.bat 發佈過、雲端和本機測試都通過的版本。詳細流程見 [發佈與更新.md](發佈與更新.md)。
 
