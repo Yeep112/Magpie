@@ -39,7 +39,8 @@ class UpdaterTest(TempHome):
         app = self.home / "app"
         app.mkdir()
         (app / "old.txt").write_text("old", encoding="utf-8")
-        self.assertEqual(updater.install_zip(make_zip("2.0.0"), app), "2.0.0")
+        # 整個資料夾換新（iPhone、Mac、Linux 的做法；Windows 改用直接蓋過去，另外測）
+        self.assertEqual(updater.install_zip(make_zip("2.0.0"), app, inplace=False), "2.0.0")
         self.assertTrue((app / "run.py").exists())
         self.assertFalse((app / "old.txt").exists())
         self.assertFalse((self.home / "evil.txt").exists())
@@ -49,8 +50,9 @@ class UpdaterTest(TempHome):
         app = self.home / "app"
         app.mkdir()
         (app / "run.py").write_text("old", encoding="utf-8")
-        with self.assertRaises(RuntimeError):
-            updater.install_zip(make_zip(complete=False), app)
+        for inplace in (False, True):
+            with self.assertRaises(RuntimeError):
+                updater.install_zip(make_zip(complete=False), app, inplace=inplace)
         self.assertEqual((app / "run.py").read_text(encoding="utf-8"), "old")
 
     def test_update_app(self):
