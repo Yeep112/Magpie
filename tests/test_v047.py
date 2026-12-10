@@ -100,6 +100,8 @@ class ThreadsCookieAndInspectTest(TempHome):
         self.assertEqual(doms, [".threads.com", ".threads.net"])
         self.assertIn("sessionid", {c.name for c in jar})
         self.assertIsNone(threads.load_jar(paths.cookies_dir() / "missing.txt"))
+        plain = threads.load_jar(f)                      # #HttpOnly_ 開頭的行也要讀到（Python 3.9 內建的會漏掉）
+        self.assertEqual({c.name for c in plain}, {"sessionid", "csrftoken"})
 
     def test_download_borrows_instagram_cookies(self):
         from unittest import mock

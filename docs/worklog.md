@@ -13,6 +13,7 @@
 - `run.py inspect <網址>`：抓網頁、印摘要（大小、最後網址、標題、JSON 區塊數、代碼出現次數、image_versions2 /
   video_versions / carousel_media / login / og:image 次數、找到幾個檔案），完整網頁存 logs/page.html（只在手機上），不印 cookies。
 - README 指令表加 inspect；測試補在 tests/test_v047.py。
+- cookies 自己解析（不用 MozillaCookieJar）：雲端 Windows Python 3.9 測出 3.9 會漏掉 `#HttpOnly_` 開頭的行，Instagram 的 sessionid 就是這種。
 
 **還沒做完**
 - 請使用者貼 inspect 的結果，照真的網頁結構修 threads 引擎。

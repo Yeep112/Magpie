@@ -84,25 +84,42 @@ def find_media(page_html, code):
     return []
 
 
+def _cookie(name, value, domain, path, secure, expires):
+    return http.cookiejar.Cookie(0, name, value, None, False, domain, True, domain.startswith("."), path or "/",
+                                 True, secure, expires, False, None, None, {})
+
+
 def load_jar(cookiefile, as_threads=False):
-    """讀 cookies 檔。as_threads=True：Instagram 的 cookies 改成送給 threads.com / threads.net
+    """讀 Netscape 格式的 cookies 檔（自己讀：Python 3.9 的 MozillaCookieJar 會漏掉 #HttpOnly_ 開頭的行，
+    而 Instagram 的 sessionid 就是那種）。as_threads=True：Instagram 的 cookies 改成送給 threads.com / threads.net
     （Threads 用 Instagram 帳號登入；沒有 threads 的 cookies 時試試看）。讀不了回傳 None。"""
-    jar = http.cookiejar.MozillaCookieJar()
     try:
-        jar.load(str(cookiefile), ignore_discard=True, ignore_expires=True)
-    except (OSError, http.cookiejar.LoadError):
+        lines = open(cookiefile, encoding="utf-8", errors="replace").read().splitlines()
+    except OSError:
         return None
-    if not as_threads:
-        return jar
-    out = http.cookiejar.CookieJar()
-    for c in jar:
-        if "instagram" not in c.domain:
+    jar = http.cookiejar.CookieJar()
+    for line in lines:
+        if line.startswith("#HttpOnly_"):
+            line = line[len("#HttpOnly_"):]
+        elif not line.strip() or line.startswith("#"):
             continue
-        for dom in (".threads.com", ".threads.net"):
-            out.set_cookie(http.cookiejar.Cookie(
-                c.version, c.name, c.value, c.port, c.port_specified, dom, True, True, c.path,
-                c.path_specified, c.secure, c.expires, c.discard, c.comment, c.comment_url, {}))
-    return out
+        parts = line.split("\t")
+        if len(parts) < 7:
+            continue
+        domain, _sub, path, secure, expires, name, value = parts[:7]
+        try:
+            exp = int(float(expires)) or None
+        except ValueError:
+            exp = None
+        secure = secure.upper() == "TRUE"
+        if as_threads:
+            if "instagram" not in domain:
+                continue
+            for dom in (".threads.com", ".threads.net"):
+                jar.set_cookie(_cookie(name, value, dom, path, secure, exp))
+        else:
+            jar.set_cookie(_cookie(name, value, domain, path, secure, exp))
+    return jar
 
 
 def instagram_cookie_file(cfg=None):
