@@ -2,7 +2,32 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.4.10（2026-12-10）— Threads 改看嵌入版網頁｜狀態：已推 pending
+## v0.5.0（2026-12-10）— 貼文日期、重複下載提醒、cookies 過期 Telegram 提醒、Magpie 相簿｜狀態：已推 pending
+
+**為什麼**：Threads 用嵌入版成功（使用者實測可以，多張圖、影片目前也可以）。使用者要做建議清單的 3、4、5、7、8
+（6「Threads 改用網頁背後的讀取方式」等嵌入版測出有缺再做）。
+
+**做了什麼**
+- 5 貼文日期：`magpie/postdate.py`（新）。JPEG 沒有 EXIF 的補一段最小 EXIF（DateTime、DateTimeOriginal、
+  DateTimeDigitized；有 JFIF APP0 就插在它後面），已有 EXIF 的不動；MP4/MOV 用 ffmpeg `-c copy -metadata creation_time`
+  （iPhone 走 a-Shell 的 ffmpeg，失敗保留原檔、不留暫存）；都會改修改時間。日期來源：`Download.date`（新欄位）——
+  yt-dlp 的 timestamp / upload_date、gallery-dl 開 `mtime` 後處理再讀檔案時間（比開始下載早 1 小時以上才算）、
+  Threads JSON 的 taken_at（嵌入版沒有日期）。`core.grab` 在 place 之前標；設定 `post_date`（預設開）。
+- 4 重複下載：`sites.canonical()`（去追蹤參數、www.、結尾 /；YouTube 只看影片 ID；threads.net = threads.com）、
+  `history.find_ok()` / `duplicate_of()`：之前成功過就跳過（status duplicate，不記進最近下載、不算失敗），
+  3 分鐘內再分享同一個連結就真的下載（duplicate_state.json）。通知加「↺ 之前下載過了」。設定 `skip_duplicates`。
+- 7 Telegram：`notify.remind_cookies()`：cookies 7 天內過期 / 過期 / 沒登入資訊 → 傳 Telegram（同網站三天一次，
+  cookie_reminder.json），每次下載時（有網路、有設 Telegram）檢查；只傳提醒文字，不傳 cookies。
+- 8 電腦版：「貼上」會接在已經貼的網址後面，顯示共幾個；下載時說一次下載幾個（原本就能一次下載多個網址）。
+- 3 Magpie 相簿：捷徑設定（docs/捷徑設定.md 新增 C3、「做好的樣子」改成 Magpie），程式不用改。
+- README：設定表加 post_date、skip_duplicates；使用說明、Telegram、電腦版；docs/README.md 加 postdate.py。
+- 測試 `tests/test_v050.py`。
+
+**還沒做完**
+- 使用者要在手機上做 C3（建 Magpie 相簿、兩個 Save 改相簿），重新分享捷徑連結，README 換新連結。
+- 照片 app 是否照 EXIF / creation_time 排序要在手機上確認。
+
+## v0.4.10（2026-12-10）— Threads 改看嵌入版網頁｜狀態：已發佈
 
 **為什麼**：v0.4.9 inspect 結果（不帶 cookies）：網頁 67 萬字、32 個 JSON 區塊、代碼出現 11 次，但
 image_versions2 / video_versions / carousel_media 都是 0 次、login 17 次 → 沒登入時 Threads 不把貼文的圖片資料放在網頁裡。

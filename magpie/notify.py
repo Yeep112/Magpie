@@ -31,7 +31,7 @@ def summary(results):
     ok = [r for r in results if r.status == "ok"]
     lines = [f"🐦‍⬛ Magpie：{len(ok)}/{len(results)} 個完成"]
     for r in results[:10]:
-        icon = {"ok": "✓", "queued": "◷", "need_login": "🔒"}.get(r.status, "✗")
+        icon = {"ok": "✓", "queued": "◷", "need_login": "🔒", "duplicate": "↺"}.get(r.status, "✗")
         n = len(r.files)
         lines.append(f"{icon} {r.site} {r.url}" + (f"（{n} 個檔案）" if n else ""))
     return "\n".join(lines)
@@ -59,3 +59,33 @@ def find_chat_id(token, opener=None):
         if "id" in chat:
             return str(chat["id"])
     return None
+
+
+REMIND_EVERY = 3 * 86400          # 同一個網站的 cookies 提醒，最多三天傳一次
+
+
+def remind_cookies(cfg, now=None, sender=None):
+    """cookies 快過期（7 天內）、過期、或沒有登入資訊時，用 Telegram 提醒（最多三天一次）。回傳傳了哪些提醒。
+    只看 cookies 的名稱和到期時間，不傳 cookies 內容。"""
+    import time as _time
+    from . import jsonfile, paths, sites
+    from .engines import cookie_file_for, cookie_warning
+    if not enabled(cfg):
+        return []
+    now = _time.time() if now is None else now
+    state_file = paths.home() / "cookie_reminder.json"
+    state = jsonfile.read(state_file, {})
+    state = state if isinstance(state, dict) else {}
+    lines = []
+    for site in sites.SITES:
+        f = cookie_file_for(site, cfg)
+        if not f:
+            continue
+        warn = cookie_warning(f, site, now)
+        if warn and now - float(state.get(site.key, 0) or 0) >= REMIND_EVERY:
+            lines.append(warn)
+            state[site.key] = now
+    if lines and (sender or send)(cfg, "🐦‍⬛ Magpie 提醒\n" + "\n".join(lines)):
+        jsonfile.write(state_file, state)
+        return lines
+    return []

@@ -197,4 +197,6 @@ def download(job):
     if not files:
         raise EngineError("yt-dlp 沒有下載到任何檔案")
     title = info.get("title") or ""
-    return [Download(path=f, title=title) for f in files]
+    from ..postdate import parse_date
+    date = parse_date(info.get("timestamp")) or parse_date(info.get("upload_date"))
+    return [Download(path=f, title=title, date=date) for f in files]

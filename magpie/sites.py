@@ -5,7 +5,7 @@
 """
 import re
 from dataclasses import dataclass
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 
 @dataclass(frozen=True)
@@ -97,3 +97,25 @@ def by_key(key):
         if site.key == key:
             return site
     return OTHER
+
+
+def canonical(url):
+    """判斷「同一個連結」用的寫法：去掉追蹤參數（?igsh=、?xmt=…）、www.、結尾的 /；YouTube 只看影片 ID。"""
+    p = urlsplit(url)
+    host = p.netloc.lower().split("@")[-1].split(":")[0]
+    for prefix in ("www.", "m.", "mobile."):
+        if host.startswith(prefix):
+            host = host[len(prefix):]
+    path = p.path.rstrip("/")
+    if host == "youtu.be":
+        return "youtube/" + path.strip("/").split("/")[0]
+    if host.endswith("youtube.com"):
+        v = parse_qs(p.query).get("v")
+        if v:
+            return "youtube/" + v[0]
+        m = re.match(r"/(?:shorts|live|embed)/([^/?#]+)", path)
+        if m:
+            return "youtube/" + m.group(1)
+    if host == "threads.net":
+        host = "threads.com"
+    return host + path

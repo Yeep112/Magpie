@@ -141,6 +141,19 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
         backlog, work = [], urls
 
     results = []
+    if cfg.get("skip_duplicates", True):
+        fresh = []
+        for url in work:
+            hit = history.duplicate_of(url) if url in urls else None
+            if hit:
+                site = sites.detect(url)
+                msg = (f"之前下載過了（{hit.get('time', '')}），這次沒有再存；"
+                       f"{history.DUP_WINDOW // 60} 分鐘內再分享一次就會重新下載")
+                out(f"[↺] {site.label}：{url}\n  ↺ {msg}")
+                results.append(core.Result(url=url, site=site.key, status="duplicate", message=msg))
+            else:
+                fresh.append(url)
+        work = fresh
     for i, url in enumerate(work, 1):
         site = sites.detect(url)
         out(f"[{i}/{len(work)}] {site.label}：{url}")
@@ -149,7 +162,7 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
             queue.mark(url, True)                            # 成功：從離線佇列拿掉（如果在裡面）
         elif url in already_queued:
             queue.mark(url, False, res.message[:200])       # 補下載又失敗：記一次，失敗太多次就不再自動重試
-        icon = {"ok": "✓", "queued": "◷", "need_login": "🔒"}.get(res.status, "✗")
+        icon = {"ok": "✓", "queued": "◷", "need_login": "🔒", "duplicate": "↺"}.get(res.status, "✗")
         out(f"  {icon} {res.message}")
         for n in res.notes:
             out(f"    · {n}")
@@ -159,6 +172,8 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
     history.add(results)
     if online and notify.enabled(cfg) and results:
         notify.send(cfg, notify.summary(results))
+    if online and notify.enabled(cfg):
+        notify.remind_cookies(cfg)                        # cookies 快過期：提前用 Telegram 提醒
     if online:
         msg = updater.maybe_auto_update(cfg, is_online)
         if msg:

@@ -38,6 +38,9 @@
 其他的就直接存進照片。只有 1 個檔案時不問、直接存。
 沒存的（取消勾選、按了取消、或存照片失敗），下次會移到「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads › 未存進照片**。
 
+- **日期**：存進照片的日期是**貼文發布的時間**（網站有給的話），在照片 app 會排在當時的位置，不會全部擠在下載那天。
+- **下載過的不重複存**：同一個連結之前下載過，通知會寫「之前下載過了」；真的要再存一次，3 分鐘內再分享一次。
+
 存不進照片的格式（例如只有聲音的 m4a、webm 影片）會放在「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads**。
 
 ## 支援的網站
@@ -87,6 +90,8 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 | `keep_copy` | false | 存進照片的同時，檔案 app 也留一份 |
 | `use_cookies` | true | 有 cookies 就用 |
 | `auto_update` | true | 每天自動檢查新版本 |
+| `post_date` | true | 照片、影片的日期改成貼文發布的時間（照片 app 會排在當時的位置） |
+| `skip_duplicates` | true | 同一個連結之前下載過就不再存；3 分鐘內再分享一次會重新下載 |
 
 ## 其他指令（在 a-Shell 裡）
 
@@ -112,6 +117,7 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
    會自動找到你的聊天、傳一則測試訊息。
 - token 只存在這台裝置的設定檔，不會上傳到 GitHub；**不要把 token 貼到任何聊天或網頁裡**。
 - 沒網路時不傳（結果一樣記在「最近下載」）。
+- cookies 快過期（7 天內）、已經過期、或匯出時沒登入，也會傳 Telegram 提醒你重新匯出（同一個網站最多三天一次；Magpie 有在用時才會檢查）。
 
 ## 給其他人用
 
@@ -179,6 +185,7 @@ Magpie 自己會清，不會越用越肥：
 2. **雙擊 `Magpie.bat`**（Mac：`Magpie.command`）。
    第一次會安裝下載引擎（要網路，約 1 分鐘），並在**桌面和開始選單建立 Magpie 圖示**；之後直接點圖示打開就好。
 3. 複製網址 → 打開 Magpie（剪貼簿裡的網址會自動填好）→ 按 **下載**。
+   **一次很多個**：網址可以一直按「貼上」接在後面（或貼一整段有很多網址的文字），按一次「下載」全部下載。
    檔案存在 **文件 › Magpie › downloads › 網站名稱**，按「開啟下載資料夾」就看得到。
 
 **釘選到工作列**：Magpie 開著的時候，在工作列的 Magpie 圖示按右鍵 →「釘選到工作列」。

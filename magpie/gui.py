@@ -254,8 +254,12 @@ class App:
             text = ""
         urls = sites.extract_urls(text)
         if urls:
-            self.url_var.set(" ".join(urls))
+            have = sites.extract_urls(self.url_var.get())          # 可以一直貼：接在已經貼上的後面
+            merged = have + [u for u in urls if u not in have]
+            self.url_var.set(" ".join(merged))
             self.url_entry.icursor("end")
+            if len(merged) > 1:
+                self.log(f"共 {len(merged)} 個網址，按「下載」一次全部下載", "info")
         else:
             self.log("剪貼簿裡沒有網址", "err")
 
@@ -280,6 +284,8 @@ class App:
             return
         self._last_clip = urls[0]
         self.url_var.set("")
+        if len(urls) > 1:
+            self.log(f"一次下載 {len(urls)} 個網址", "info")
         self.worker.submit("grab", " ".join(urls), cfg=config.load())
         self._refresh_status()
 

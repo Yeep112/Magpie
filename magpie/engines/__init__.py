@@ -34,6 +34,7 @@ class Download:
     path: Path
     title: str = ""
     note: str = ""
+    date: float = 0                     # 貼文發布的時間（Unix 時間；0 = 不知道）
 
 
 @dataclass

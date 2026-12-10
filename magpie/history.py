@@ -8,7 +8,8 @@ from pathlib import Path
 from . import jsonfile, paths
 
 MAX_ITEMS = 300
-STATUS_TEXT = {"ok": "✓ 完成", "queued": "◷ 等網路", "need_login": "🔒 要登入", "failed": "✗ 失敗"}
+STATUS_TEXT = {"ok": "✓ 完成", "queued": "◷ 等網路", "need_login": "🔒 要登入", "failed": "✗ 失敗",
+               "duplicate": "↺ 下載過了"}
 
 
 def history_file():
@@ -26,6 +27,8 @@ def add(results):
     now = time.strftime("%Y-%m-%d %H:%M")
     new = []
     for r in results:
+        if r.status == "duplicate":
+            continue
         new.append({
             "time": now,
             "url": r.url,
@@ -36,6 +39,44 @@ def add(results):
         })
     items = list(reversed(new)) + items
     jsonfile.write(history_file(), items[:MAX_ITEMS])
+
+
+def find_ok(url):
+    """這個連結（同一篇，不管追蹤參數）之前成功下載過的紀錄；沒有回傳 None。"""
+    from .sites import canonical
+    key = canonical(url)
+    for it in load():
+        if it.get("status") == "ok" and it.get("files") and canonical(it.get("url", "")) == key:
+            return it
+    return None
+
+
+DUP_WINDOW = 180                  # 秒：被說「下載過了」之後這麼久內再分享一次，就真的重新下載
+
+
+def _dup_file():
+    return paths.home() / "duplicate_state.json"
+
+
+def duplicate_of(url, now=None):
+    """要不要因為「之前下載過」而跳過：回傳之前那筆紀錄（要跳過）或 None（要下載）。
+    剛被跳過、DUP_WINDOW 秒內又分享同一個連結 → 使用者是真的要再存一次，這次就下載。"""
+    from .sites import canonical
+    now = time.time() if now is None else now
+    hit = find_ok(url)
+    if not hit:
+        return None
+    key = canonical(url)
+    state = jsonfile.read(_dup_file(), {})
+    state = {k: v for k, v in state.items() if isinstance(v, (int, float)) and now - v < DUP_WINDOW} \
+        if isinstance(state, dict) else {}
+    if key in state:
+        state.pop(key)
+        jsonfile.write(_dup_file(), state)
+        return None
+    state[key] = now
+    jsonfile.write(_dup_file(), state)
+    return hit
 
 
 def recent(n=20):

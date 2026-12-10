@@ -5,7 +5,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, jsonfile, media, network, paths, queue, sites
+from . import __version__, jsonfile, media, network, paths, postdate, queue, sites
 from .engines import EngineError, Job, NeedLogin, Unsupported, cookie_file_for, cookie_warning, load_engines
 
 _NET_WORDS = ("timed out", "timeout", "connection", "network", "name resolution", "unreachable",
@@ -134,6 +134,13 @@ def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None, ex
             except Exception as e:                       # 引擎本身的 bug：換下一個，訊息留著
                 errors.append(f"{name}：程式錯誤 {type(e).__name__}: {e}")
             files = [d.path for d in downloads if Path(d.path).is_file()]
+            if files and cfg.get("post_date", True):
+                dated = 0
+                for d in downloads:
+                    if d.date and Path(d.path).is_file():
+                        dated += postdate.stamp(d.path, d.date, run=job.run)
+                if dated:
+                    log(f"  照片日期改成貼文時間（{time.strftime('%Y-%m-%d', time.localtime(downloads[0].date or time.time()))}）")
             if not files:
                 if len(errors) == n_err:
                     errors.append(f"{name}：沒有檔案")

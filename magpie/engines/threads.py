@@ -124,6 +124,21 @@ def find_embed_media(page_html):
     return out[:MAX_ITEMS * 2]
 
 
+def find_taken_at(page_html, code):
+    """貼文發布的時間（taken_at，Unix 時間）；找不到回傳 0。"""
+    for raw in _SCRIPT.findall(page_html or ""):
+        if code not in raw or "taken_at" not in raw:
+            continue
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            continue
+        for d in _walk(data):
+            if d.get("code") == code and isinstance(d.get("taken_at"), (int, float)):
+                return float(d["taken_at"])
+    return 0
+
+
 def _cookie(name, value, domain, path, secure, expires):
     return http.cookiejar.Cookie(0, name, value, None, False, domain, True, domain.startswith("."), path or "/",
                                  True, secure, expires, False, None, None, {})
@@ -240,6 +255,7 @@ def download(job, fetch=None, get_file=None):
     except Exception as e:
         raise EngineError(f"打不開這篇貼文（{e}）")
     items = find_media(page, code)
+    taken = find_taken_at(page, code)
     if not items:
         # 沒登入時貼文網頁裡沒有圖片資料：改看嵌入版（不用登入）
         try:
@@ -262,7 +278,7 @@ def download(job, fetch=None, get_file=None):
             job.log(f"  第 {i} 個檔案下載失敗：{e}")
             continue
         if media.is_media(f):
-            out.append(Download(path=f, title=code))
+            out.append(Download(path=f, title=code, date=taken))
         else:
             f.unlink()
     if not out:

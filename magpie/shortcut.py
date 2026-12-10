@@ -56,7 +56,8 @@ def summarize(results, n_inbox, version=CURRENT_VERSION, no_urls=False, stashed=
         lines.append("✗ 沒有找到網址（請從 app 的「分享」選 Magpie，或先複製連結）")
     ok = [r for r in results if r.status == "ok"]
     queued = [r for r in results if r.status == "queued"]
-    bad = [r for r in results if r.status not in ("ok", "queued")]
+    dup = [r for r in results if r.status == "duplicate"]
+    bad = [r for r in results if r.status not in ("ok", "queued", "duplicate")]
     if n_inbox:
         lines.append(f"✓ 存進照片：{n_inbox} 個檔案")
     elif ok:
@@ -66,6 +67,8 @@ def summarize(results, n_inbox, version=CURRENT_VERSION, no_urls=False, stashed=
             hint = next((n[3:] for n in r.notes if n.startswith("提示：")), "")
             lines.append("⚠ 只抓到網頁預覽圖，不是原檔（可能畫質低、被裁切）" + (f"。{hint}" if hint else ""))
             break
+    if dup:
+        lines.append(f"↺ 之前下載過了：{len(dup)} 個，這次沒有再存（3 分鐘內再分享一次就會重新下載）")
     if queued:
         lines.append(f"◷ 沒有網路：{len(queued)} 個連結先記下來，有網路時自動補下載")
     if bad:
