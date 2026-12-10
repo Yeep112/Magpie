@@ -26,6 +26,12 @@
 **還沒做完**
 - （已完成）使用者做好 C3：兩個 Save 改存 Magpie 相簿，Setup 加了兩個相簿問題（預設 Magpie），重新分享：
   https://www.icloud.com/shortcuts/e5d8f44464124607af885c62ed593ee0，README 兩處換新連結、第一次使用加「問相簿」。
+- 使用者要求補兩個改進：
+  - Threads 嵌入版的日期：`threads.find_embed_date()`（"taken_at"、data-utime、`<time datetime>`，自己解析 ISO 含 Z / ±hh:mm，
+    Python 3.9 的 fromisoformat 不吃 Z）；inspect 的嵌入版摘要多印「發文時間」。
+  - 內容一樣的不重複存：history 每筆多存 `hashes`（sha1）；`cli._drop_same_files()`：下載完 inbox 裡跟之前一樣的檔案移到
+    downloads/重複的檔案（全部一樣 → status duplicate），3 分鐘內再分享的（forced）不檢查；離線佇列也當作完成。
+    Magpie 讀不到照片 app，所以只認得 Magpie 自己下載過的（README 寫明）。
 - 資料夾的 Import Question（Get File from Folder 的 Folder）：使用者在「Choose a Parameter」清單往下時清單自己關掉
   （可能是往下拉關掉了 sheet，也可能這個欄位不能當問題），不確定有沒有加成；README 保留「沒有問資料夾就自己選一次」。
 - 照片 app 是否照 EXIF / creation_time 排序要在手機上確認。

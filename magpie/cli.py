@@ -22,6 +22,7 @@ import shlex
 import shutil
 import sys
 import time
+from pathlib import Path
 
 from . import __version__, config, core, history, media, network, notify, paths, queue, sites, updater
 from . import shortcut as ios_shortcut
@@ -141,10 +142,14 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
         backlog, work = [], urls
 
     results = []
+    known = history.known_hashes() if cfg.get("skip_duplicates", True) else set()
+    forced = set()
     if cfg.get("skip_duplicates", True):
         fresh = []
         for url in work:
             hit = history.duplicate_of(url) if url in urls else None
+            if not hit and url in urls and history.find_ok(url):
+                forced.add(url)                           # 3 分鐘內再分享：使用者真的要再存一次
             if hit:
                 site = sites.detect(url)
                 msg = (f"之前下載過了（{hit.get('time', '')}），這次沒有再存；"
@@ -158,7 +163,9 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
         site = sites.detect(url)
         out(f"[{i}/{len(work)}] {site.label}：{url}")
         res = core.grab(url, cfg, engines=engines, is_online=lambda: online, log=log)
-        if res.ok:
+        if res.ok and cfg.get("skip_duplicates", True) and url not in forced:
+            _drop_same_files(res, known, out)
+        if res.ok or res.status == "duplicate":
             queue.mark(url, True)                            # 成功：從離線佇列拿掉（如果在裡面）
         elif url in already_queued:
             queue.mark(url, False, res.message[:200])       # 補下載又失敗：記一次，失敗太多次就不再自動重試
@@ -186,6 +193,34 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
         ios_shortcut.write_notice(ios_shortcut.summarize(results, n_inbox, version, stashed=stashed))
     failed = [r for r in results if r.status in ("failed", "need_login") and r.url in urls]
     return 1 if failed else 0
+
+
+SAME_DIR = "重複的檔案"
+
+
+def _drop_same_files(res, known, out):
+    """內容跟之前下載過的一模一樣的檔案（換了連結、別人轉貼的同一張圖）：不再存進照片，移到 downloads/重複的檔案。"""
+    if not known:
+        return
+    keep, moved = [], 0
+    inbox = paths.inbox()
+    for f in res.files:
+        p = Path(f)
+        if p.parent == inbox and history.file_hash(p) in known:
+            dest = paths.downloads() / SAME_DIR
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(p), str(media.unique_path(dest, p.name)))
+            moved += 1
+        else:
+            keep.append(f)
+    if moved:
+        res.files = keep
+        res.to_photos = max(0, res.to_photos - moved)
+        res.notes.append(f"ℹ {moved} 個檔案跟之前下載過的一模一樣，沒有再存（放在檔案 app 的 Magpie/downloads/{SAME_DIR}）")
+        if not keep:
+            res.status = "duplicate"
+            res.message = "內容跟之前下載過的一模一樣，這次沒有再存；3 分鐘內再分享一次就會重新下載"
+        out(f"  ↺ {moved} 個檔案之前下載過了（內容一樣），沒有再存")
 
 
 def cmd_done():

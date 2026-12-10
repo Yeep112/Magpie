@@ -140,6 +140,40 @@ class GrabDateAndDuplicateTest(OnPhone):
         self.assertIsNotNone(history.duplicate_of("https://x.com/a/status/1", now=1000 + history.DUP_WINDOW + 5))
 
 
+class SameContentTest(OnPhone):
+    def grab(self, url, engine):
+        with mock.patch("magpie.cli._open_url"), mock.patch("magpie.updater.maybe_auto_update", return_value=None):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                cli.cmd_grab([url], shortcut_version=2, is_online=online, engines={"gallerydl": engine})
+        return buf.getvalue()
+
+    def test_same_picture_from_another_link_not_saved_again(self):
+        eng = DatedEngine(0)                                   # 每次都下載同樣內容的 JPEG
+        self.grab("https://www.instagram.com/p/one/", eng)
+        self.assertEqual(len(list(paths.inbox().iterdir())), 1)
+        core.finish_inbox()                                    # 捷徑存完照片、清空 inbox
+        out = self.grab("https://www.instagram.com/p/two/", eng)   # 不同連結、同一張圖
+        self.assertEqual(eng.calls, 2)
+        self.assertEqual(list(paths.inbox().iterdir()), [])
+        self.assertTrue((paths.downloads() / cli.SAME_DIR).is_dir())
+        self.assertIn("內容一樣", out)
+        notice = shortcut.notice_file().read_text(encoding="utf-8")
+        self.assertIn("一模一樣", notice)
+
+    def test_forced_share_saves_anyway(self):
+        eng = DatedEngine(0)
+        self.grab("https://www.instagram.com/p/one/", eng)
+        core.finish_inbox()
+        self.grab("https://www.instagram.com/p/one/", eng)     # 被說下載過了
+        self.grab("https://www.instagram.com/p/one/", eng)     # 3 分鐘內再分享：一定存
+        self.assertEqual(len(list(paths.inbox().iterdir())), 1)
+
+    def test_history_keeps_hashes(self):
+        self.grab("https://www.instagram.com/p/one/", DatedEngine(0))
+        self.assertEqual(len(history.known_hashes()), 1)
+
+
 class CanonicalTest(unittest.TestCase):
     def test_canonical(self):
         c = sites.canonical
@@ -180,6 +214,15 @@ class EngineDateTest(TempHome):
             {"a": [{"code": "XYZ", "taken_at": 1733800000, "image_versions2": {"candidates": [{"url": "u"}]}}]}) + "</script>"
         self.assertEqual(threads.find_taken_at(page, "XYZ"), 1733800000.0)
         self.assertEqual(threads.find_taken_at(page, "NOPE"), 0)
+
+    def test_threads_embed_date(self):
+        from magpie.engines import threads
+        import datetime
+        want = datetime.datetime(2026, 12, 9, 3, 4, 5, tzinfo=datetime.timezone.utc).timestamp()
+        self.assertEqual(threads.find_embed_date('<time class="x" datetime="2026-12-09T03:04:05.000Z">'), want)
+        self.assertEqual(threads.find_embed_date('<time datetime="2026-12-09T11:04:05+08:00">'), want)
+        self.assertEqual(threads.find_embed_date('{"taken_at": 1733800000}'), 1733800000.0)
+        self.assertEqual(threads.find_embed_date("<div>沒有時間</div>"), 0)
 
     def test_gallerydl_sets_mtime_postprocessor(self):
         try:

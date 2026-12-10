@@ -139,6 +139,26 @@ def find_taken_at(page_html, code):
     return 0
 
 
+def find_embed_date(page_html):
+    """嵌入版網頁裡的發文時間：<time datetime="…">、"taken_at":…、data-utime="…"；找不到回傳 0。"""
+    import datetime as _dt
+    page_html = page_html or ""
+    m = re.search(r'"taken_at"\s*:\s*(\d{9,11})', page_html) or re.search(r'data-utime="(\d{9,11})"', page_html)
+    if m:
+        return float(m.group(1))
+    m = re.search(r'<time[^>]*\bdatetime="(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?'
+                  r'(Z|[+-]\d{2}:?\d{2})?"', page_html, re.I)
+    if m:
+        y, mo, d, h, mi, sec = (int(x) for x in m.groups()[:6])
+        tz = m.group(7)
+        if tz:
+            off = 0 if tz == "Z" else (1 if tz[0] == "+" else -1) * (int(tz[1:3]) * 60 + int(tz[-2:]))
+            zone = _dt.timezone(_dt.timedelta(minutes=off))
+            return _dt.datetime(y, mo, d, h, mi, sec, tzinfo=zone).timestamp()
+        return _dt.datetime(y, mo, d, h, mi, sec).timestamp()
+    return 0
+
+
 def _cookie(name, value, domain, path, secure, expires):
     return http.cookiejar.Cookie(0, name, value, None, False, domain, True, domain.startswith("."), path or "/",
                                  True, secure, expires, False, None, None, {})
@@ -225,7 +245,13 @@ def summarize_embed(page):
     found = find_embed_media(page)
     return [f"嵌入版網頁大小：{len(page or '')} 字",
             f"  img / video / source 標籤：{len(tags)} 個，其中 Instagram 圖庫的：{len(cdn)} 個",
-            f"  找到的檔案：{len(found)} 個（影片 {sum(1 for _, k in found if k == 'video')} 個）"]
+            f"  找到的檔案：{len(found)} 個（影片 {sum(1 for _, k in found if k == 'video')} 個）",
+            f"  發文時間：{_fmt(find_embed_date(page))}"]
+
+
+def _fmt(ts):
+    import time as _t
+    return _t.strftime("%Y-%m-%d %H:%M", _t.localtime(ts)) if ts else "（找不到）"
 
 
 def download(job, fetch=None, get_file=None):
@@ -261,6 +287,7 @@ def download(job, fetch=None, get_file=None):
         try:
             emb = fetch(embed_url(job.url)) if custom_fetch else fetch_page(embed_url(job.url))
             items = find_embed_media(emb)
+            taken = taken or find_embed_date(emb)
         except Exception as e:
             job.log(f"  （嵌入版也打不開：{e}）")
             items = []

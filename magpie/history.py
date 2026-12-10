@@ -21,6 +21,28 @@ def load():
     return [x for x in data if isinstance(x, dict)] if isinstance(data, list) else []
 
 
+def file_hash(path):
+    """檔案內容的指紋（sha1）；讀不到回傳空字串。"""
+    import hashlib
+    h = hashlib.sha1()
+    try:
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(chunk)
+    except OSError:
+        return ""
+    return h.hexdigest()
+
+
+def known_hashes():
+    """之前成功下載過的檔案指紋（不管是哪個連結來的）。"""
+    out = set()
+    for it in load():
+        if it.get("status") == "ok":
+            out.update(x for x in (it.get("hashes") or []) if isinstance(x, str) and x)
+    return out
+
+
 def add(results):
     """把這次的下載結果（core.Result 清單）加到最前面。"""
     items = load()
@@ -35,6 +57,7 @@ def add(results):
             "site": r.site,
             "status": r.status,
             "files": list(r.files),
+            "hashes": [x for x in (file_hash(f) for f in r.files) if x] if r.status == "ok" else [],
             "message": (r.message or "").splitlines()[0][:200] if r.message else "",
         })
     items = list(reversed(new)) + items
