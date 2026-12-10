@@ -357,6 +357,23 @@ class App:
         folder = next((f.parent for f in files if f.exists()), paths.downloads() / it.get("site", ""))
         open_folder(folder)
 
+    def handle_command(self, command):
+        """另一個 Magpie（雙擊圖示、工作列右鍵選單）傳來的動作：視窗跳到最前面，再做那件事。"""
+        try:
+            self.root.deiconify()
+            self.root.lift()
+            self.root.attributes("-topmost", True)
+            self.root.after(300, lambda: self.root.attributes("-topmost", False))
+            self.root.focus_force()
+        except Exception:
+            pass
+        if command == "grab-clipboard":
+            self.grab_clipboard()
+        elif command == "run-queue":
+            self.run_queue()
+        elif command == "history":
+            self.show_history()
+
     def show_disclaimer(self):
         from tkinter import messagebox
         messagebox.showinfo("免責聲明", DISCLAIMER, parent=self.root)
@@ -414,16 +431,35 @@ def main(flags=()):
             # 舊版建的捷徑沒有程式 ID（釘選到工作列會壞）或被刪掉了：在背景默默重建
             threading.Thread(target=desktop.create_shortcuts, kwargs={"out": lambda *_: None},
                              daemon=True).start()
+    import queue as _queue
+    from . import single
+    command = single.command_from_flags(flags)
+    if single.send(command):
+        return 0                                     # 已經有 Magpie 視窗開著：交給它，不開第二個
     root = tk.Tk()
     app = App(root, check_updates=True)
+    inbox = _queue.Queue()
+    try:
+        server = single.Server(inbox.put)
+    except OSError:
+        server = None                                # 開不了也沒關係：只是不能合併視窗
+
+    def poll_commands():
+        while True:
+            try:
+                app.handle_command(inbox.get_nowait())
+            except _queue.Empty:
+                break
+        root.after(300, poll_commands)
+    root.after(300, poll_commands)
     # 工作列右鍵選單（Jump List）帶進來的動作
-    if "--grab-clipboard" in flags:
-        root.after(600, app.grab_clipboard)
-    if "--run-queue" in flags:
-        root.after(600, app.run_queue)
-    if "--history" in flags:
-        root.after(300, app.show_history)
-    root.mainloop()
+    if command != "show":
+        root.after(600, lambda: app.handle_command(command))
+    try:
+        root.mainloop()
+    finally:
+        if server:
+            server.close()
     return 0
 
 
@@ -475,7 +511,8 @@ def selftest(screenshot=None, out=print):
         for _ in range(5):
             root.update()
             time.sleep(0.1)
-        app.show_history()
+        app.handle_command("show")                   # 另一個 Magpie 傳來「跳到最前面」
+        app.handle_command("history")                # 工作列右鍵選單的「最近下載」
         root.update()
         time.sleep(0.2)
         root.update()

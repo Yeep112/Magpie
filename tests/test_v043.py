@@ -42,7 +42,9 @@ class CookieNameTest(TempHome):
         self.assertIsNone(cookie_file_for(sites.detect("https://instagram.com/p/x"), config.load()))
 
     def test_doctor_lists_cookie_files(self):
-        (paths.cookies_dir() / "www.instagram.com_cookies.txt").write_text("# x\n", encoding="utf-8")
+        import time
+        line = f".instagram.com\tTRUE\t/\tTRUE\t{int(time.time()) + 90 * 86400}\tsessionid\tSECRETVALUE\n"
+        (paths.cookies_dir() / "www.instagram.com_cookies.txt").write_text("# x\n" + line, encoding="utf-8")
         (paths.cookies_dir() / "mystery.txt").write_text("# x\n", encoding="utf-8")
         buf = io.StringIO()
         with redirect_stdout(buf):
@@ -51,7 +53,8 @@ class CookieNameTest(TempHome):
         self.assertIn("登入 cookies：Instagram", out)
         self.assertIn("✓ www.instagram.com_cookies.txt → Instagram", out)
         self.assertIn("✗ mystery.txt", out)
-        self.assertNotIn("# x", out)                                    # 不印 cookies 內容
+        self.assertIn("登入有效到", out)
+        self.assertNotIn("SECRETVALUE", out)                            # 不印 cookies 內容
 
 
 class PreviewWarningTest(OnPhone):

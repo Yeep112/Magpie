@@ -2,7 +2,29 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.4.3（2026-12-10）— cookies 檔名不用改、只抓到預覽圖時明說｜狀態：已推 pending
+## v0.4.4（2026-12-10）— 全部直接存、cookies 過期提醒、電腦版只開一個視窗｜狀態：已推 pending
+
+**為什麼**：使用者要「下載的圖片、影片直接進照片，不論多寡」（拿掉 v0.4.1 的選擇清單），並要求做上一版列的改進：
+cookies 過期提早提醒、Instagram 只抓到 1 張時提醒 cookies、電腦版同時開兩個視窗不合併。
+
+**做了什麼**
+- 捷徑：拿掉選擇清單（Count / If / Choose from List），全部直接存。這是捷徑的改動，Magpie 程式不用改；
+  `docs/捷徑設定.md` 的 C2 改成「怎麼拿掉清單」，「做好的樣子」改回單一 Save；README 同步。捷徑版本維持 2。
+  `core.stash_inbox()` 保留（照片存失敗留下的檔案，下次移到 downloads/未存進照片）。
+- `engines.cookie_status/cookie_warning`：只讀各網站代表登入的 cookie（AUTH_COOKIES，例如 Instagram 的 sessionid）
+  的名稱和到期時間，不讀內容：7 天內過期 / 已過期 / 沒有登入資訊 → `⚠` 提醒，寫進 Result.notes，通知最多顯示 2 行。
+  有 cookies 還 NeedLogin 時，訊息改成「cookies 可能已經失效」。doctor 顯示每個 cookies 檔「登入有效到 日期」。
+- Instagram 沒 cookies、gallery-dl 或 yt-dlp 只抓到 1 個檔案時，加「ℹ 只抓到 1 個：如果貼文不只 1 張，要放 cookies」。
+- `magpie/single.py`（新）：電腦版第一個視窗在 127.0.0.1 隨機埠聽，埠號和隨機密碼寫在 Magpie/window.lock；
+  再打開時把動作（只接受 show / grab-clipboard / run-queue / history）交給它就結束，視窗跳到最前面。
+  密碼不對或不認得的動作直接丟掉；關掉時刪 lock；舊的 lock（沒人在聽）當作沒有視窗。
+  `gui.main` 接上，`App.handle_command`；GUI 自我檢查加 handle_command。
+- 測試 `tests/test_v044.py`（單一視窗、cookies 狀態、通知、失效訊息、IG 只 1 個提示），test_v043 doctor 改用含 sessionid 的假 cookies。
+
+**還沒做完**
+- 使用者要在手機上照 docs/捷徑設定.md C2 拿掉選擇清單，重新分享，README 換上新連結。
+
+## v0.4.3（2026-12-10）— cookies 檔名不用改、只抓到預覽圖時明說｜狀態：已發佈
 
 **為什麼**：使用者放了 Instagram cookies 還是只存到一張 640×640 方形預覽圖（`instagram_preview_1.jpeg`）。
 doctor 顯示「登入 cookies：沒有」：檔案在對的資料夾，但檔名是匯出預設的 `www.instagram.com_cookies.txt`，

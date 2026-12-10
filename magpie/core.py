@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import __version__, jsonfile, media, network, paths, queue, sites
-from .engines import EngineError, Job, NeedLogin, Unsupported, cookie_file_for, load_engines
+from .engines import EngineError, Job, NeedLogin, Unsupported, cookie_file_for, cookie_warning, load_engines
 
 _NET_WORDS = ("timed out", "timeout", "connection", "network", "name resolution", "unreachable",
               "temporary failure", "getaddrinfo", "ssl", "reset by peer")
@@ -106,6 +106,7 @@ def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None, ex
     workdir = paths.tmp_dir() / uuid.uuid4().hex[:10]
     workdir.mkdir(parents=True, exist_ok=True)
     cookie = cookie_file_for(site, cfg)
+    warn = cookie_warning(cookie, site) if cookie else ""
     errors, need_login = [], False
     try:
         for name in site.engines:
@@ -146,6 +147,11 @@ def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None, ex
                 res.preview = True
                 if site.login_hint and not cookie:
                     res.notes.append(f"提示：{site.login_hint}")
+            elif site.login_hint and not cookie and len(res.files) == 1 and site.key == "instagram":
+                # 沒登入時 Instagram 圖集常常只拿得到第一張
+                res.notes.append("ℹ 只抓到 1 個：如果貼文不只 1 張，要放 Instagram 的 cookies（見 README「需要登入的網站」）")
+            if warn:
+                res.notes.append(warn)
             res.message = _ok_message(res)
             return res
     finally:
@@ -154,7 +160,10 @@ def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None, ex
     detail = "\n    ".join(errors) if errors else "沒有可以用的下載方式"
     if need_login:
         res.status = "need_login"
-        hint = site.login_hint or f"把 cookies 存成 Magpie/cookies/{site.key}.txt"
+        if cookie:                                       # 有 cookies 還是被要求登入：多半是失效了
+            hint = warn or f"{site.label} 的 cookies 可能已經失效：請在電腦重新匯出，放進 Magpie/cookies"
+        else:
+            hint = site.login_hint or f"把 cookies 存成 Magpie/cookies/{site.key}.txt"
         res.message = f"需要登入才抓得到。{hint}\n    {detail}"
     elif looks_like_network_error(detail):
         queue.add(url, error=detail[:200])

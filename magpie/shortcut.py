@@ -5,8 +5,8 @@
   不在就從 GitHub 下載 install.py 安裝（只有第一次、而且要有網路），裝好接著下載。
 - 指令會帶 --shortcut-version，Magpie 發現捷徑比較舊時提醒使用者重新加入新的捷徑。
 - 下載完把一兩行結果寫進 Magpie/notice.txt，捷徑用 a-Shell 在背景 cat 出來、顯示成通知。
-- 檔案有 2 個以上時，捷徑用「Choose from List」讓使用者勾要存哪些（全部都已經下載好）。
-  沒存的（按了取消）下次開始前由 core.stash_inbox() 移到 downloads/未存進照片，不會被一起存進照片。
+- 不管幾個檔案，捷徑都全部直接存進照片（v0.4.1 試過選擇清單，使用者決定拿掉）。
+  沒存成功留在 inbox 的，下次開始前由 core.stash_inbox() 移到 downloads/未存進照片，不會被一起存進照片。
 
 這裡只用標準函式庫，也不會依照網站或伺服器的回應做任何事（連結都是寫死在程式裡的）。
 """
@@ -72,6 +72,12 @@ def summarize(results, n_inbox, version=CURRENT_VERSION, no_urls=False, stashed=
         icon = "🔒" if bad[0].status == "need_login" else "✗"
         more = f"（另外 {len(bad) - 1} 個也失敗）" if len(bad) > 1 else ""
         lines.append(f"{icon} {bad[0].message[:120]}{more}")
+    extra = []
+    for r in results:
+        for n in r.notes:
+            if n.startswith(("⚠", "ℹ")) and n not in extra and not (r.preview and n.startswith("提示")):
+                extra.append(n)
+    lines.extend(n[:160] for n in extra[:2])
     if stashed:
         lines.append(f"· 上次沒存的 {stashed} 個檔案移到「檔案」app：a-Shell › Magpie › downloads › 未存進照片")
     if outdated(version):

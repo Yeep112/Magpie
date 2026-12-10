@@ -1,11 +1,11 @@
 {
-  "version": "0.4.3",
+  "version": "0.4.4",
   "date": "2026-12-10",
   "notes": [
-    "cookies 檔名不用改：匯出的 www.instagram.com_cookies.txt 直接放進 Magpie/cookies 就認得",
-    "只抓到網頁預覽圖（不是原檔）時，通知會說明，並提示 Instagram 要放 cookies",
-    "換下一種下載方式前，畫面會顯示前一種失敗的原因",
-    "doctor 列出 cookies 資料夾裡的檔案和對應的網站",
-    "a-Shell 畫面不再印出 gallery-dl 的長檔案路徑"
+    "cookies 快過期（7 天內）、已過期、或匯出時沒登入，通知和 doctor 都會提醒你重新匯出",
+    "有 cookies 還被要求登入時，會直接說「cookies 可能已經失效」",
+    "Instagram 沒放 cookies 又只抓到 1 個時，提醒圖集要放 cookies",
+    "電腦版只開一個視窗：再點圖示或工作列右鍵選單，會叫出已經開著的視窗",
+    "捷徑說明改成「不管幾個檔案都直接存進照片」（拿掉選擇清單的步驟）"
   ]
 }

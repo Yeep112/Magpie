@@ -88,6 +88,69 @@ def cookie_file_for(site, cfg, folder=None):
     return None
 
 
+# 各網站代表「有登入」的 cookie 名稱：看它們的到期時間，提早提醒重新匯出
+AUTH_COOKIES = {
+    "instagram": ("sessionid",), "threads": ("sessionid",), "x": ("auth_token",),
+    "facebook": ("xs", "c_user"), "tiktok": ("sessionid", "sid_tt"), "pinterest": ("_pinterest_sess",),
+    "youtube": ("__Secure-3PSID", "SID"), "weverse": ("we2_access_token", "we2_refresh_token"),
+}
+WARN_DAYS = 7
+
+
+def cookie_status(path, site_key, now=None):
+    """cookies 檔的登入狀態：("ok", 到期時間) / ("soon", 到期時間) / ("expired", 到期時間) / ("no_login", None) /
+    ("unknown", None)（不知道這個網站看哪個 cookie，或是只在瀏覽器開著時有效的 cookie）。只讀名稱和到期時間，不讀內容。"""
+    import time as _time
+    names = AUTH_COOKIES.get(site_key)
+    if not names:
+        return "unknown", None
+    now = _time.time() if now is None else now
+    found, expiries = False, []
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return "unknown", None
+    for line in lines:
+        if line.startswith("#HttpOnly_"):
+            line = line[len("#HttpOnly_"):]
+        elif not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) < 7 or parts[5] not in names:
+            continue
+        found = True
+        try:
+            exp = float(parts[4])
+        except ValueError:
+            continue
+        if exp > 0:
+            expiries.append(exp)
+    if not found:
+        return "no_login", None
+    if not expiries:
+        return "unknown", None
+    exp = min(expiries)
+    if exp <= now:
+        return "expired", exp
+    if exp - now <= WARN_DAYS * 86400:
+        return "soon", exp
+    return "ok", exp
+
+
+def cookie_warning(path, site, now=None):
+    """要提醒使用者的一句話（以 ⚠ 開頭）；沒問題回傳空字串。"""
+    import time as _time
+    state, exp = cookie_status(path, site.key, now)
+    if state == "expired":
+        return f"⚠ {site.label} 的 cookies 已經過期：請在電腦重新匯出，放進 Magpie/cookies"
+    if state == "soon":
+        days = max(1, int((exp - (_time.time() if now is None else now)) // 86400))
+        return f"⚠ {site.label} 的 cookies 再 {days} 天過期：記得重新匯出"
+    if state == "no_login":
+        return f"⚠ {site.label} 的 cookies 裡沒有登入資訊（匯出時可能沒登入）：登入後重新匯出"
+    return ""
+
+
 def cookie_site_key(filename):
     """cookies 檔名是哪個網站的（看檔名裡有沒有網站名稱或網域）；認不出來回傳 None。"""
     from . import _sites

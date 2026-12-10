@@ -34,8 +34,8 @@
 
 在 Instagram / YouTube / Pinterest… 按「分享」→ 選 **Magpie**。
 會跳到 a-Shell 下載，完成後自動回到捷徑，把照片和影片存進「照片」，最後通知顯示結果。
-一次有好幾個檔案（例如 Instagram 圖集）時會跳出清單，勾要存哪些（預設全勾）；按取消就都不存，
-那些檔案下次會移到「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads › 未存進照片**。
+一次有好幾個檔案（例如 Instagram 圖集）也一樣**全部直接存進照片**。
+萬一這次沒存成功（例如照片權限被拒），那些檔案下次會移到「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads › 未存進照片**。
 
 存不進照片的格式（例如只有聲音的 m4a、webm 影片）會放在「檔案」app：**我的 iPhone › a-Shell › Magpie › downloads**。
 
@@ -126,7 +126,7 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
    分享選單沒看到 Magpie：往下滑點「編輯動作」把它加進來。
 5. 第一次會跳到 a-Shell **自動安裝**（要有網路，約 1～2 分鐘），裝好接著下載。
 6. 跳出的「允許…？」（a-Shell、照片、檔案）都按 **允許**。
-7. 看到通知「✓ 存進照片」就完成了。之後在任何 app 按分享 → Magpie 就會存進照片；有好幾張圖時會讓你勾要存哪些。
+7. 看到通知「✓ 存進照片」就完成了。之後在任何 app 按分享 → Magpie 就會存進照片，不管幾張都全部存。
 
 常見狀況：
 - 沒有問資料夾：打開「捷徑」app → Magpie 右上角「⋯」→ 點「Get file from」那一步的資料夾，照第 3 步選 a-Shell。

@@ -246,7 +246,13 @@ def cmd_doctor(check_network=True):
         if f.name == "cookies.txt":
             _out(f"    · {f.name}：所有網站共用")
         elif key:
-            _out(f"    ✓ {f.name} → {labels[key]}")
+            from .engines import cookie_status
+            state, exp = cookie_status(f, key)
+            when = time.strftime("%Y-%m-%d", time.localtime(exp)) if exp else ""
+            text = {"ok": f"登入有效到 {when}", "soon": f"{when} 就過期，記得重新匯出",
+                    "expired": f"{when} 已經過期，請重新匯出", "no_login": "裡面沒有登入資訊（匯出時可能沒登入）",
+                    "unknown": ""}[state]
+            _out(f"    {'✓' if state in ('ok', 'unknown') else '⚠'} {f.name} → {labels[key]}" + (f"（{text}）" if text else ""))
         else:
             _out(f"    ✗ {f.name}：認不出是哪個網站的（檔名要有網站名稱，例如 instagram、weverse），也要是 .txt")
     _out(f"  離線佇列：{len(queue.load())} 個；待存照片：{len([p for p in paths.inbox().iterdir() if media.is_media(p)])} 個")
