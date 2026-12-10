@@ -2,7 +2,21 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
-## v0.4.8（2026-12-10）— Threads 借用 Instagram cookies、inspect 指令｜狀態：已推 pending
+## v0.4.9（2026-12-10）— Threads 借 cookies 失敗就不帶 cookies 再試｜狀態：已推 pending
+
+**為什麼**：v0.4.8 實測：借用 Instagram 的 cookies 去開 Threads 貼文得到 **HTTP 404**（v0.4.7 不帶 cookies 時網頁打得開，
+只是找不到圖片）；inspect 也因為 404 什麼都沒印。所以 Instagram 的 cookies 不能直接給 Threads 用（至少這樣不行）。
+
+**做了什麼**
+- `engines/threads.download`：借用的 cookies 打不開時，改成不帶 cookies 再抓一次。
+- `inspect`：依序試「帶 cookies」「不帶 cookies」，兩種都印摘要（不印 cookies）；page.html 存第一個打得開的。
+- 測試：借用失敗 → 不帶 cookies 成功。
+
+**還沒做完**
+- 請使用者再跑一次 inspect，看不帶 cookies 時網頁裡有沒有 image_versions2 等資料；沒有的話 Threads 是用網頁載入後
+  另外的 API 拿貼文資料，要換做法（或請使用者匯出 threads.com 的 cookies 試）。
+
+## v0.4.8（2026-12-10）— Threads 借用 Instagram cookies、inspect 指令｜狀態：已發佈
 
 **為什麼**：v0.4.7 實測（https://www.threads.com/@…/post/DgwK7wXjzty）：「✗ threads：網頁裡找不到這篇貼文的圖片或影片」，
 只存到預覽圖。這邊沒有網路，看不到 Threads 實際給手機的網頁；使用者也希望 Instagram 的 cookies 能給 Threads 用。

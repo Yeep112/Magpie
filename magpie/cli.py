@@ -275,14 +275,24 @@ def cmd_inspect(rest):
     if not cookie:
         cookie = threads.instagram_cookie_file(cfg)
         borrowed = bool(cookie)
-    _out(f"貼文代碼：{code or '（找不到）'}；cookies：{'Instagram 的（借用）' if borrowed else ('有' if cookie else '沒有')}")
-    try:
-        page, final = threads.fetch_page(url, cookie, borrowed=borrowed, with_url=True)
-    except Exception as e:
-        _out(f"✗ 打不開：{e}")
+    _out(f"貼文代碼：{code or '（找不到）'}")
+    tries = []
+    if cookie:
+        tries.append(("Instagram 的 cookies（借用）" if borrowed else "threads 的 cookies", cookie, borrowed))
+    tries.append(("不帶 cookies", None, False))
+    page = None
+    for label, ck, bor in tries:
+        _out(f"── {label}")
+        try:
+            text, final = threads.fetch_page(url, ck, borrowed=bor, with_url=True)
+        except Exception as e:
+            _out(f"  ✗ 打不開：{e}")
+            continue
+        for line in threads.summarize_page(text, code, final):
+            _out("  " + line)
+        page = page or text
+    if page is None:
         return 1
-    for line in threads.summarize_page(page, code, final):
-        _out(line)
     path = paths.logs_dir() / "page.html"
     path.write_text(page, encoding="utf-8")
     _out(f"完整網頁存在 Magpie/logs/page.html（只在這台手機上；可能含你的帳號名稱，不要隨便分享）")

@@ -138,9 +138,36 @@ class ThreadsCookieAndInspectTest(TempHome):
         out = buf.getvalue()
         self.assertEqual(code, 0)
         self.assertIn("找到的檔案：2 個", out)
-        self.assertIn("Instagram 的（借用）", out)
+        self.assertIn("Instagram 的 cookies（借用）", out)
+        self.assertIn("不帶 cookies", out)
         self.assertNotIn("SECRET", out)
         self.assertTrue((paths.logs_dir() / "page.html").exists())
+
+
+class ThreadsBorrowFallbackTest(TempHome):
+    def test_borrowed_cookie_error_retries_without(self):
+        import urllib.error
+        from unittest import mock
+        from magpie import paths
+        (paths.cookies_dir() / "instagram.txt").write_text(COOKIES, encoding="utf-8")
+        calls = []
+
+        def fake_fetch_page(url, cookiefile=None, opener=None, borrowed=False, with_url=False):
+            calls.append(bool(cookiefile))
+            if cookiefile:
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            return page_with(POST)
+        url = "https://www.threads.com/@a/post/DguKzJok0eg"
+        job = Job(url=url, site=sites.detect(url), workdir=self.home, cfg=config.load(), log=lambda *_: None)
+
+        def get_file(u, stem):
+            p = Path(self.home) / (stem + ".jpg")
+            p.write_bytes(b"x")
+            return p
+        with mock.patch.object(threads, "fetch_page", fake_fetch_page):
+            out = threads.download(job, get_file=get_file)
+        self.assertEqual(calls, [True, False])
+        self.assertEqual(len(out), 2)
 
 
 if __name__ == "__main__":

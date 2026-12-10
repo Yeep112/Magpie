@@ -1,8 +1,8 @@
 {
-  "version": "0.4.8",
+  "version": "0.4.9",
   "date": "2026-12-10",
   "notes": [
-    "Threads：沒有 threads.com 的 cookies 時，自動試用 Instagram 的 cookies（Threads 用 Instagram 帳號登入）",
-    "新指令 inspect：Threads 抓不到時，印出網頁摘要給開發者看（不印 cookies）"
+    "Threads：借用 Instagram 的 cookies 打不開（404）時，自動改成不帶 cookies 再試",
+    "inspect 指令會分別試「帶 cookies」和「不帶 cookies」，兩種結果都印出來"
   ]
 }

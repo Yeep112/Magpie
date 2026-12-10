@@ -177,7 +177,13 @@ def download(job, fetch=None, get_file=None):
             job.log("  （沒有 threads 的 cookies，試試看用 Instagram 的）")
 
         def fetch(u):
-            return fetch_page(u, cookie, borrowed=borrowed)
+            try:
+                return fetch_page(u, cookie, borrowed=borrowed)
+            except Exception:
+                if not borrowed:
+                    raise
+                job.log("  （借用 Instagram 的 cookies 打不開，改成不帶 cookies）")
+                return fetch_page(u, None)
     get_file = get_file or (lambda u, stem: fetch_file(u, AGENTS[-1], job.workdir, stem))
     try:
         page = fetch(job.url)
