@@ -33,6 +33,8 @@ def post_code(url):
 
 
 def _walk(obj):
+    """走遍 JSON 裡所有的 dict。Threads 常把一段 JSON 再包成字串放在另一段 JSON 裡（"{\\"code\\":…}"），
+    這種字串裡有貼文資料的也拆開來看。"""
     stack = [obj]
     while stack:
         cur = stack.pop()
@@ -41,6 +43,12 @@ def _walk(obj):
             stack.extend(cur.values())
         elif isinstance(cur, list):
             stack.extend(cur)
+        elif isinstance(cur, str) and len(cur) > 20 and cur[:1] in "{[" and \
+                ("image_versions2" in cur or "video_versions" in cur or '"code"' in cur):
+            try:
+                stack.append(json.loads(cur))
+            except ValueError:
+                pass
 
 
 def _best_image(item):
@@ -60,27 +68,49 @@ def _media_of(item):
     return (url, "image") if url else ("", "")
 
 
-def find_media(page_html, code):
-    """網頁 → [(網址, "video"/"image")]，只看代碼一樣的那一篇貼文。找不到回傳 []。"""
+def _blocks(page_html, code):
     for raw in _SCRIPT.findall(page_html or ""):
         if code not in raw:
             continue
         try:
-            data = json.loads(html.unescape(raw) if raw.lstrip().startswith("&") else raw)
+            yield json.loads(html.unescape(raw) if raw.lstrip().startswith("&") else raw)
         except ValueError:
             continue
+
+
+def _collect(post):
+    items = post.get("carousel_media") or [post]
+    out = []
+    for it in items:
+        if isinstance(it, dict):
+            url, kind = _media_of(it)
+            if url and (url, kind) not in out:
+                out.append((url, kind))
+    return out
+
+
+def find_media(page_html, code):
+    """網頁 → [(網址, "video"/"image")]，只看代碼一樣的那一篇貼文。找不到回傳 []。
+    1) 有 code 而且有圖片資料的那個 dict；2) 有 code 的 dict 沒有圖片時，用它的 pk / id 找同一篇的圖片資料。"""
+    ids = set()
+    for data in _blocks(page_html, code):
         for d in _walk(data):
             if d.get("code") != code:
                 continue
-            items = d.get("carousel_media") or [d]
-            out = []
-            for it in items:
-                if isinstance(it, dict):
-                    url, kind = _media_of(it)
-                    if url and (url, kind) not in out:
-                        out.append((url, kind))
+            out = _collect(d)
             if out:
                 return out[:MAX_ITEMS * 2]
+            for k in ("pk", "id"):
+                if d.get(k):
+                    ids.add(str(d[k]))
+    if ids:
+        for data in _blocks(page_html, code):
+            for d in _walk(data):
+                if (str(d.get("pk", "")) in ids or str(d.get("id", "")) in ids) and \
+                        (d.get("image_versions2") or d.get("video_versions") or d.get("carousel_media")):
+                    out = _collect(d)
+                    if out:
+                        return out[:MAX_ITEMS * 2]
     return []
 
 
@@ -233,7 +263,7 @@ def summarize_page(page, code, final_url=""):
         f"JSON 區塊：{len(scripts)} 個，其中有貼文代碼的：{sum(1 for s in scripts if code in s)} 個",
         f"網頁裡出現貼文代碼：{(page or '').count(code)} 次",
     ]
-    for key in ("image_versions2", "video_versions", "carousel_media", "\"code\"", "login", "og:image"):
+    for key in ("image_versions2", "video_versions", "carousel_media", "\"code\"", '\\"code\\"', "login", "og:image"):
         lines.append(f"  {key}：{(page or '').count(key)} 次")
     lines.append(f"找到的檔案：{len(find_media(page, code))} 個")
     return [x for x in lines if x]

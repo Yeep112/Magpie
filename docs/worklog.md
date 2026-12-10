@@ -32,6 +32,10 @@
   - 內容一樣的不重複存：history 每筆多存 `hashes`（sha1）；`cli._drop_same_files()`：下載完 inbox 裡跟之前一樣的檔案移到
     downloads/重複的檔案（全部一樣 → status duplicate），3 分鐘內再分享的（forced）不檢查；離線佇列也當作完成。
     Magpie 讀不到照片 app，所以只認得 Magpie 自己下載過的（README 寫明）。
+- Threads（使用者 inspect 錄影）：帶 threads.com cookies 時網頁 70 萬字、image_versions2 出現 9 次，但 `"code"` 只有 1 次、
+  找到 0 個 → 貼文資料被包成「JSON 字串」放在另一段 JSON 裡。`_walk` 遇到看起來像 JSON、含 image_versions2 /
+  video_versions / "code" 的字串就再解析；`find_media` 找不到時改用有 code 那個 dict 的 pk / id 去找同一篇的圖片資料。
+  inspect 多數一個 `\"code\"`（包在字串裡的）次數。
 - 資料夾的 Import Question（Get File from Folder 的 Folder）：使用者在「Choose a Parameter」清單往下時清單自己關掉
   （可能是往下拉關掉了 sheet，也可能這個欄位不能當問題），不確定有沒有加成；README 保留「沒有問資料夾就自己選一次」。
 - 照片 app 是否照 EXIF / creation_time 排序要在手機上確認。

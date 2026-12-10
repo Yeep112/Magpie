@@ -46,6 +46,21 @@ class ThreadsParseTest(unittest.TestCase):
         self.assertEqual(got, [("https://cdn.example/reply.jpg", "image")])
         self.assertEqual(threads.find_media(page_with(POST), "NOTHERE"), [])
 
+    def test_post_inside_json_string(self):
+        """Threads 把 JSON 包成字串放在另一段 JSON 裡（使用者手機上 image_versions2 有 9 次但找不到）。"""
+        inner = json.dumps({"data": {"post": {"code": "DguKzJok0eg", "image_versions2": {"candidates": [
+            {"url": "https://cdn.example/n.jpg", "width": 1080, "height": 1350}]}}}})
+        page = page_with({"require": [["X", {"payload": inner}]]})
+        self.assertEqual(threads.find_media(page, "DguKzJok0eg"), [("https://cdn.example/n.jpg", "image")])
+
+    def test_media_found_by_post_id(self):
+        page = page_with({"a": {"code": "DguKzJok0eg", "pk": "999"}},
+                         {"b": {"media": {"pk": "999", "DguKzJok0eg": 1, "carousel_media": [
+                             {"image_versions2": {"candidates": [{"url": "https://cdn.example/p1.jpg", "width": 1}]}},
+                             {"video_versions": [{"url": "https://cdn.example/p2.mp4"}]}]}}})
+        self.assertEqual(threads.find_media(page, "DguKzJok0eg"),
+                         [("https://cdn.example/p1.jpg", "image"), ("https://cdn.example/p2.mp4", "video")])
+
     def test_broken_json_ignored(self):
         bad = '<script type="application/json">{"code":"DguKzJok0eg", broken</script>'
         self.assertEqual(threads.find_media(bad + page_with(POST), "DguKzJok0eg")[0][1], "image")
