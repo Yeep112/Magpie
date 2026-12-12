@@ -1,7 +1,8 @@
 """電腦版視窗：貼上網址 → 下載到 文件\\Magpie\\downloads。
 
 下載在背景執行（Worker），視窗不會卡住；可以連續貼好幾個網址排隊。
-沒網路時一樣會把連結記進離線佇列，有網路時按「補下載」或下載任何東西都會順便補抓。
+沒網路時一樣會把連結記進離線佇列；視窗開著時每 60 秒看一次，有網路就自動補下載
+（按「補下載」或下載任何東西也會順便補抓）。
 """
 import os
 import queue as _queue
@@ -15,6 +16,36 @@ from . import __version__, cli, config, desktop, history, network, paths, queue 
 from .legal import DISCLAIMER
 
 QUALITY = (("最高畫質", "best"), ("1080p", "1080"), ("720p", "720"), ("480p", "480"))
+AUTO_QUEUE_MS = 60 * 1000          # 每 60 秒看一次：有網路、離線佇列有東西，就自動補下載
+CURSOR_END_CLASSES = ("TEntry", "Entry", "TCombobox", "TSpinbox", "Spinbox")
+
+
+def install_cursor_end(root):
+    """所有文字輸入框：點進去（得到焦點）時游標放在文字最後、不全選，方便接著改或加字。
+
+    用 bind_class 一次套到每一種輸入框（之後新增的輸入框也適用）；add="+" 不蓋掉 Tk 原本的行為。
+    """
+    def to_end(event):
+        w = event.widget
+
+        def move():
+            try:
+                w.selection_clear()
+                w.icursor("end")
+                w.xview_moveto(1.0)
+            except Exception:                        # 視窗已經關掉、或這個元件不支援
+                pass
+        try:
+            w.after_idle(move)                       # 等 Tk 自己處理完點擊（會把游標放在點的位置）再移到最後
+        except Exception:
+            pass
+    for cls in CURSOR_END_CLASSES:
+        root.bind_class(cls, "<FocusIn>", to_end, add="+")
+
+
+def subtitle_wrap(width, reserved=0):
+    """副標題的換行寬度：跟著視窗寬度（扣掉圖示和左右邊界），放大字體（125%）也不會被切掉。"""
+    return max(200, int(width) - int(reserved))
 
 
 def open_link(url):
@@ -61,6 +92,8 @@ class Worker:
         self.engines = engines
         self.is_online = is_online
         self.pending = 0
+        self._auto_seen = set()            # 自動補下載試過的連結；斷線過就清掉，網路回來再試一次
+        self.checking = False              # 正在背景看有沒有網路（自動補下載）：狀態列不顯示「下載中」
         self._lock = threading.Lock()
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
@@ -77,13 +110,44 @@ class Worker:
     def say(self, msg):
         self.messages.put(("log", str(msg)))
 
+    def auto_queue(self, cfg=None):
+        """視窗每 60 秒呼叫一次（有別的工作在跑就不排）。真的有東西補下載才會在畫面上顯示。"""
+        if self.busy:
+            return False
+        self.checking = True                            # 先看網路：狀態列還是「待命中」
+        self.submit("auto-queue", cfg=cfg)
+        return True
+
+    def _auto_queue(self, cfg):
+        """有網路、離線佇列有還沒自動試過的連結 → 補下載；回傳 None = 什麼都沒做（不在畫面上顯示）。"""
+        try:
+            urls = linkqueue.due()
+            if not urls:
+                return None
+            online = self.is_online or (lambda: network.online(timeout=1.5))
+            if not online():
+                self._auto_seen.clear()                 # 斷線了：等網路回來，所有連結再自動試一次
+                return None
+            if all(u in self._auto_seen for u in urls):
+                return None                             # 這次連線已經自動試過（失敗的留給「補下載」按鈕）
+        finally:
+            self.checking = False
+        self._auto_seen.update(urls)
+        self.say(f"↻ 有網路了：自動補下載離線時記下的 {len(urls)} 個連結")
+        return cli.cmd_grab(urls, is_online=self.is_online, engines=self.engines, out=self.say, cfg=cfg)
+
     def _loop(self):
         while True:
             kind, payload, cfg = self.jobs.get()
             self.messages.put(("start", kind))
             code = 1
+            quiet = False
             try:
-                if kind == "grab":
+                if kind == "auto-queue":
+                    code = self._auto_queue(cfg)
+                    quiet = code is None
+                    code = code or 0
+                elif kind == "grab":
                     code = cli.cmd_grab([payload], is_online=self.is_online, engines=self.engines,
                                         out=self.say, cfg=cfg)
                 elif kind == "queue":
@@ -103,7 +167,7 @@ class Worker:
             finally:
                 with self._lock:
                     self.pending -= 1
-                self.messages.put(("done", code))
+                self.messages.put(("idle" if quiet else "done", code))
 
     def wait(self, timeout=30.0):
         end = time.time() + timeout
@@ -156,12 +220,14 @@ class App:
         if missing:
             self.log(f"⚠ 還沒安裝 {'、'.join(missing)}：按下面的「更新下載引擎」安裝（需要網路）", "err")
         self._refresh_queue()
+        install_cursor_end(root)
         if check_updates:
             # 其他使用者的電腦（不是 git 資料夾）：每天在背景檢查一次你發佈的新版
             threading.Thread(target=updater.startup_check, args=(self.cfg, network.online, self.worker.say),
                              daemon=True).start()
         root.after(150, self._poll)
         root.after(400, self.autofill_clipboard)
+        root.after(AUTO_QUEUE_MS, self._auto_queue_tick)
         root.bind("<FocusIn>", lambda e: self.autofill_clipboard())
 
     # ---- 畫面 ----
@@ -185,8 +251,21 @@ class App:
             self.logo = self._icon.subsample(4)
             ttk.Label(f, image=self.logo).grid(row=0, column=0, rowspan=2, padx=(0, 12))
         ttk.Label(f, text="Magpie", style="Title.TLabel").grid(row=0, column=1, sticky="w")
-        ttk.Label(f, text="貼上網址，下載 Instagram、Facebook、Threads、Weverse、YouTube、Pinterest 的照片和影片",
-                  style="Sub.TLabel", wraplength=760).grid(row=1, column=1, sticky="w")
+        f.columnconfigure(1, weight=1)
+        self.subtitle = ttk.Label(f, text="貼上網址，下載 Instagram、Facebook、Threads、Weverse、YouTube、Pinterest 的照片和影片",
+                                  style="Sub.TLabel", wraplength=subtitle_wrap(640))
+        self.subtitle.grid(row=1, column=1, sticky="w")
+        self.header = f
+        f.bind("<Configure>", lambda e: self._wrap_subtitle(e.width))
+
+    def _wrap_subtitle(self, width):
+        """視窗變寬變窄、放大字體時，副標題跟著換行（不寫死寬度，720 寬 125% 也不會被切掉）。"""
+        reserved = 32                                         # 左右邊界
+        if self.logo is not None:
+            reserved += self.logo.width() + 12
+        wrap = subtitle_wrap(width, reserved)
+        if int(str(self.subtitle.cget("wraplength")) or 0) != wrap:
+            self.subtitle.configure(wraplength=wrap)
 
     def _build_url_row(self):
         tk, ttk = self.tk, self.ttk
@@ -268,7 +347,7 @@ class App:
         if tag is None:
             s = str(msg).lstrip()
             tag = "ok" if s.startswith("✓") else "err" if s.startswith(("✗", "🔒", "⚠")) else \
-                "info" if s.startswith(("◷", "→", "⇪", "·")) else "head" if s.startswith("[") else None
+                "info" if s.startswith(("◷", "→", "⇪", "·", "↻")) else "head" if s.startswith("[") else None
         self.text.configure(state="normal")
         self.text.insert("end", str(msg) + "\n", (tag,) if tag else ())
         self.text.configure(state="disabled")
@@ -324,6 +403,16 @@ class App:
     def run_queue(self):
         self.worker.submit("queue", cfg=config.load())
         self._refresh_status()
+
+    def _auto_queue_tick(self):
+        """每 60 秒：離線佇列有東西、沒有別的下載在跑，就交給背景看有沒有網路、有就自動補下載。"""
+        try:
+            if linkqueue.due():
+                self.worker.auto_queue(cfg=config.load())
+        except Exception:
+            pass
+        finally:
+            self.root.after(AUTO_QUEUE_MS, self._auto_queue_tick)
 
     def update_engines(self):
         self.log("更新下載引擎（yt-dlp、gallery-dl）…", "info")
@@ -421,7 +510,7 @@ class App:
         self.queue_btn.configure(text=f"補下載離線連結（{n}）" if n else "補下載離線連結")
 
     def _refresh_status(self):
-        n = self.worker.pending
+        n = self.worker.pending - (1 if self.worker.checking else 0)    # 背景看網路不算「下載中」
         self.status.configure(text=f"下載中…（還有 {n} 件）" if n else "待命中")
 
     def _poll(self):
@@ -444,7 +533,7 @@ class App:
         self.root.update_idletasks()
         rx, ry = self.root.winfo_rootx(), self.root.winfo_rooty()
         rw, rh = self.root.winfo_width(), self.root.winfo_height()
-        names = ("url_entry", "paste_btn", "download_btn", "quality_box", "audio_chk", "folder_btn",
+        names = ("subtitle", "url_entry", "paste_btn", "download_btn", "quality_box", "audio_chk", "folder_btn",
                  "text", "scroll", "history_btn", "queue_btn", "engines_btn", "cookies_btn", "legal_btn", "status")
         bad = []
         for name in names:
@@ -516,6 +605,24 @@ class _SelfTestEngine:
         return [Download(path=p, title="selftest")]
 
 
+def cursor_end_problems(app, root):
+    """自我檢查：網址框點進去（得到焦點）時，游標要在文字最後、不全選。"""
+    entry = app.url_entry
+    text = "https://youtu.be/selftest-cursor"
+    app.url_var.set(text)
+    entry.icursor(0)
+    entry.selection_range(0, "end")
+    app.download_btn.focus_set()
+    root.update()
+    entry.event_generate("<FocusIn>")
+    root.update()
+    problems = []
+    if entry.index("insert") != len(text) or entry.selection_present():
+        problems.append(f"網址框點進去時游標沒有在最後（在 {entry.index('insert')}，全長 {len(text)}）")
+    app.url_var.set("")
+    return problems
+
+
 def selftest(screenshot=None, out=print):
     """雲端測試用：開視窗 → 兩種大小、125% 縮放都檢查排版 → 用假的引擎下載一次 → 截圖 → 關閉、清掉暫存資料。"""
     import shutil
@@ -541,6 +648,10 @@ def selftest(screenshot=None, out=print):
                 bad = app.layout_problems()
                 if bad:
                     problems.append(f"{size}{' ×' + str(scale) if scale else ''} 被切掉：{', '.join(bad)}")
+                wrap = int(str(app.subtitle.cget("wraplength")))
+                if wrap > root.winfo_width():
+                    problems.append(f"{size} 副標題換行寬度 {wrap} 比視窗寬（{root.winfo_width()}）")
+        problems.extend(cursor_end_problems(app, root))
         from unittest import mock
         with mock.patch("magpie.updater.maybe_auto_update", return_value=None):
             app.url_var.set("看看這個 https://youtu.be/selftest")

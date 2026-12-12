@@ -2,6 +2,42 @@
 
 新的寫在最上面。每一筆：版本、日期、改了什麼、改哪些檔案、為什麼、還沒做完的、狀態。
 
+## 進行中
+
+- （目前沒有）
+
+## v0.5.3（2026-12-12）— 整合第 1 階段：固定規則、多對話規則、快速改善｜狀態：已推 pending
+
+**為什麼**：使用者在主對話說「開始整合」：所有軟體補上 2026-12-11 的固定規則（輸入框游標放最後、展開／收起整列可點）、
+2026-12-12 的多對話更新規則，加上整合規劃文件裡 Magpie 的 ⚡ 快速改善。
+
+**做了什麼**
+- 規則：CLAUDE.md「共用的固定規則」加兩條（輸入框游標、展開／收起整列可點），後面加整節「好幾個對話同時更新」；AGENTS.md 加一句指向它；
+  worklog 最上面加「## 進行中」。
+- 輸入框游標：`gui.install_cursor_end(root)` 用 `bind_class(..., "<FocusIn>", add="+")` 套到 TEntry / Entry / TCombobox / TSpinbox / Spinbox，
+  `after_idle` 等 Tk 處理完點擊再 `selection_clear()` + `icursor("end")`。App 建好時呼叫。自我檢查（`cursor_end_problems`）也檢查網址框。
+- 展開／收起：Magpie 目前沒有展開／收起的元件（「登入用 cookies ▾」是整顆按鈕的下拉選單，最近下載是表格），只寫進規則，之後新增要照做。
+- 沒有 ffmpeg 直接抓單一檔：`ytdlp.has_ffmpeg()`（電腦看 `shutil.which`；iPhone 的 a-Shell ffmpeg 是內建指令，當作有，照舊合成、失敗再抓單一檔）、
+  `wants_separate(cfg)`；沒 ffmpeg 時一開始就用 `format_for(separate=False)`，記一行「沒有 ffmpeg：直接抓有聲音的單一檔」。原本每部高畫質影片要下載兩次。
+- yt-dlp 加 `concurrent_fragment_downloads = FRAGMENTS`（4）。
+- 自動補下載離線佇列（電腦版）：`AUTO_QUEUE_MS` 60 秒一次 `App._auto_queue_tick()` → 佇列有東西、Worker 沒在忙 → `Worker.auto_queue()`
+  在背景看網路（`network.online(timeout=1.5)`）；有網路且有這次連線還沒自動試過的連結 → 印「↻ 有網路了：自動補下載…」再 `cmd_grab`。
+  沒網路或沒東西做時送 `("idle", 0)`，畫面不多一行；看網路時 `Worker.checking`，狀態列不顯示「下載中」。
+  一直失敗的連結同一次連線只自動試一次（`_auto_seen`），斷線再連上才再試，不會每分鐘重試把 `tries` 用完。
+- 副標題 `wraplength` 原本寫死 760，視窗最小 720、125% 縮放會被切：改成 `self.subtitle` 跟著標題列的 `<Configure>` 寬度
+  （`subtitle_wrap(寬度, 圖示 + 邊界)`），`layout_problems` 多檢查 subtitle，自我檢查多檢查換行寬度不超過視窗。
+- 開視窗前不 import yt-dlp：`desktop.engines_missing()` 改用 `importlib.util.find_spec`（只看裝了沒），`invalidate_caches()` 讓剛 pip 裝好的也找得到。
+  原本 App 建立時 `__import__("yt_dlp")` 要多等一兩秒。
+- README（常見問題 ffmpeg、電腦版自動補下載）、release.json 更新說明、版本號 0.5.3（`magpie/__init__.py`、release.json、Info.plist）。
+- 測試：tests/test_v053.py（不連網；GUI 的游標測試需要螢幕，雲端 Windows / Mac 會跑，Linux 由 `gui --selftest` 檢查）。
+
+**改到的檔案**：CLAUDE.md、AGENTS.md、README.md、docs/worklog.md、release.json、Magpie.app/Contents/Info.plist、magpie/__init__.py、
+magpie/gui.py、magpie/desktop.py、magpie/engines/ytdlp.py、tests/test_v053.py
+
+**還沒做完**
+- 中型工作這次不做：設定視窗選下載資料夾、真的進度條（目前只在記錄裡印「下載中 N%」）。
+- 自動補下載只在電腦版視窗開著時；手機（a-Shell）沒有常駐程式，維持「下次下載／直接按捷徑時補」。
+
 ## v0.5.2（2026-12-10）— 加上「去哪裡拿 cookies」的連結｜狀態：已推 pending
 
 - 使用者問手機能不能匯出 cookies：Safari 擴充功能看不到 HttpOnly cookie（Instagram / Threads 的 sessionid 是），所以要用電腦匯出。

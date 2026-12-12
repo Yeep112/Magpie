@@ -11,3 +11,5 @@
 - 測試只能寫在暫存資料夾，用完刪掉（`tests/test_zz_cleanup.py` 會檢查）；程式產生的暫存放在 `Magpie/tmp`，由 `core.cleanup_tmp()` 清。
 - 改到更新流程要同時更新 `發佈與更新.md`、README「怎麼更新」、`docs/worklog.md`、release.json。
 - 測試：`python -m unittest discover -s tests -t .`
+- 好幾個對話同時改：先推 `claim/<版本>` 佔版本號、`pending` 只往上疊不覆蓋、開工寫進 `docs/worklog.md` 最上面的「進行中」——詳見 CLAUDE.md「好幾個對話同時更新」。
+- 文字輸入框點進去游標放最後；「展開／收起」整列都能點（CLAUDE.md 共用的固定規則）。

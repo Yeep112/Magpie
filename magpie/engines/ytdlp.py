@@ -2,12 +2,16 @@
 
 在 iPhone 上 yt-dlp 叫不到 ffmpeg（a-Shell 的 ffmpeg 是內建指令），高畫質的「影像」和「聲音」會分成兩個檔；
 這裡自己用 ffmpeg 合成一個 mp4。合成失敗就改抓單一檔的版本（畫質可能比較低，但一定有聲音）。
+電腦上根本沒有 ffmpeg 時，一開始就選本身有聲音的單一檔（不然每部高畫質影片都要下載兩次）。
 """
 import re
+import shutil
 from pathlib import Path
 
 from . import Download, EngineError, NeedLogin, Unsupported
-from .. import media
+from .. import media, paths
+
+FRAGMENTS = 4                 # 分段的影片（YouTube 的 DASH、HLS）同時抓幾段：小一點，不會被網站當成攻擊
 
 NAME = "ytdlp"
 
@@ -91,6 +95,7 @@ def build_options(job, separate=True):
         "logger": _Logger(job.log),
         "socket_timeout": 30,
         "retries": 3,
+        "concurrent_fragment_downloads": FRAGMENTS,
         "overwrites": True,
         "writethumbnail": False,
         "writeinfojson": False,
@@ -179,11 +184,31 @@ def _run(job, separate):
     return info, files
 
 
+def has_ffmpeg():
+    """能不能合成影像和聲音。
+
+    iPhone（a-Shell）的 ffmpeg 是內建指令，shutil.which 找不到：當作有，合成失敗時照舊改抓單一檔。
+    電腦：PATH 裡找得到 ffmpeg 才算有。
+    """
+    if paths.is_ios():
+        return True
+    return shutil.which("ffmpeg") is not None
+
+
+def wants_separate(cfg, ffmpeg=None):
+    """要不要分開抓高畫質的影像和聲音（之後合成）。沒有 ffmpeg 就不要：直接抓有聲音的單一檔。"""
+    if not cfg.get("merge_hd", True) or cfg.get("audio_only", False):
+        return False
+    return has_ffmpeg() if ffmpeg is None else bool(ffmpeg)
+
+
 def download(job):
     ok, why = available()
     if not ok:
         raise EngineError(why)
-    separate = bool(job.cfg.get("merge_hd", True)) and not job.cfg.get("audio_only", False)
+    separate = wants_separate(job.cfg)
+    if not separate and job.cfg.get("merge_hd", True) and not job.cfg.get("audio_only", False):
+        job.log("  沒有 ffmpeg：直接抓有聲音的單一檔（畫質可能較低；裝了 ffmpeg 就能抓最高畫質）")
     info, files = _run(job, separate)
     if separate and any(_PART_RE.match(f.name) for f in files):
         files, failed = merge_parts(files, _format_kinds(info), job)

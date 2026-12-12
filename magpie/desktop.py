@@ -18,11 +18,17 @@ MARKER = "desktop_shortcut.json"
 
 
 def engines_missing():
+    """還沒裝的下載引擎。只看裝了沒（find_spec），不真的 import：yt-dlp 很大，import 要一兩秒，開視窗前不要等它。"""
+    import importlib
+    import importlib.util
+    importlib.invalidate_caches()                    # 剛用 pip 裝好的也找得到
     missing = []
     for module, pkg in (("yt_dlp", "yt-dlp"), ("gallery_dl", "gallery-dl")):
         try:
-            __import__(module)
-        except ImportError:
+            found = importlib.util.find_spec(module) is not None
+        except (ImportError, ValueError):
+            found = False
+        if not found:
             missing.append(pkg)
     return missing
 
