@@ -223,6 +223,29 @@ class ReceiveFlowTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(self.remote_version("main"), "0.1.0")
 
+    def test_rate_limit_waits_until_reset(self):
+        """v0.5.4：GitHub 查詢次數用完 → 等到恢復再查（不直接停）。"""
+        from unittest import mock
+        seq = iter([("ratelimit", "GitHub 每小時的查詢次數用完了，12:45 恢復"), ("success", "ok")])
+        receive.RATE["reset"] = __import__("time").time() + 120
+        slept, logs = [], []
+        with mock.patch.object(receive.time, "sleep", side_effect=slept.append):
+            code = receive.receive(log=logs.append, root=self.user, ci=lambda sha: next(seq), tests=lambda root: True)
+        self.assertEqual(code, 0, logs)
+        self.assertTrue(slept and slept[0] >= 120, slept)
+        self.assertEqual(self.remote_version("main"), "0.2.0")
+
+    def test_rate_limit_too_far_publishes_nothing(self):
+        from unittest import mock
+        receive.RATE["reset"] = __import__("time").time() + 5 * 3600
+        logs = []
+        with mock.patch.object(receive.time, "sleep"):
+            code = receive.receive(log=logs.append, root=self.user, ci=lambda sha: ("ratelimit", "用完"),
+                                   tests=lambda root: True)
+        self.assertEqual(code, 1)
+        self.assertTrue(any("以後再收一次" in x for x in logs), logs)
+        self.assertEqual(self.remote_version("main"), "0.1.0")
+
     def test_failed_local_tests_restore_folder(self):
         code = receive.receive(log=lambda *_: None, root=self.user, ci=lambda sha: ("success", "ok"),
                                tests=lambda root: False)
@@ -237,3 +260,67 @@ class ReceiveFlowTest(unittest.TestCase):
                                tests=lambda root: True)
         self.assertEqual(code, 1)
         self.assertEqual(self.remote_version("main"), "0.1.0")
+
+
+class ReceiveGitHubLoginTest(unittest.TestCase):
+    """v0.5.4：查 GitHub 借用已登入的帳號（只放記憶體、只用在 api.github.com）；401 就不借用再試；認得查詢次數用完。"""
+
+    def setUp(self):
+        receive._TOKEN.update(done=False, value=None)
+
+    def tearDown(self):
+        receive._TOKEN.update(done=False, value=None)
+
+    def test_token_from_git_credential(self):
+        import os as _os
+        from unittest import mock
+        calls = []
+
+        class P:
+            returncode = 0
+            stdout = "protocol=https\nhost=github.com\npassword=gho_x\n"
+
+        def run(cmd, **kw):
+            calls.append((cmd, kw["env"]))
+            return P()
+        with mock.patch.dict(_os.environ, {}, clear=False):
+            for k in ("YEEP_NO_GH_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"):
+                _os.environ.pop(k, None)
+            self.assertEqual(receive.gh_token(run=run), "gho_x")
+            self.assertEqual(receive.gh_token(run=run), "gho_x")
+            _os.environ["YEEP_NO_GH_TOKEN"] = "1"
+            self.assertIsNone(receive.gh_token(run=run))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0][1:], ["credential", "fill"])
+        self.assertEqual(calls[0][1]["GCM_INTERACTIVE"], "never")
+
+    def test_ci_status_rate_limit_and_401(self):
+        import email.message
+        import urllib.error
+        from unittest import mock
+        h = email.message.Message()
+        h["X-RateLimit-Remaining"] = "0"
+        h["X-RateLimit-Reset"] = "1797222000"
+
+        def limited(req, timeout=15):
+            raise urllib.error.HTTPError("u", 403, "rate limit exceeded", h, None)
+        with mock.patch.object(receive, "gh_token", return_value=None):
+            st, text = receive.ci_status("abc", opener=limited)
+        self.assertEqual(st, "ratelimit")
+        self.assertEqual(receive.RATE["reset"], 1797222000)
+        seen = []
+
+        class R:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b'{"check_runs": [{"name": "Windows", "status": "completed", "conclusion": "success"}]}'
+
+        def opener(req, timeout=15):
+            seen.append(req.get_header("Authorization"))
+            if req.get_header("Authorization"):
+                raise urllib.error.HTTPError("u", 401, "bad", email.message.Message(), None)
+            return R()
+        with mock.patch.object(receive, "gh_token", return_value="tok"):
+            self.assertEqual(receive.ci_status("abc", opener=opener)[0], "success")
+        self.assertEqual(seen, ["Bearer tok", None])
+

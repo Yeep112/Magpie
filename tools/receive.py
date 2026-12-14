@@ -56,16 +56,77 @@ def summarize_runs(runs):
     return "success", f"全部通過：{names(runs)}"
 
 
-def ci_status(sha):
+RATE = {"reset": 0}           # GitHub 查詢次數用完時，幾點恢復（epoch 秒）
+_TOKEN = {"done": False, "value": None}
+
+
+def gh_token(run=None):
+    """這台電腦 GitHub Desktop／Git 已經登入的帳號（v0.5.4，使用者同意；和 yeep-core 的 ghauth 一樣的做法）：
+    `git credential fill`，不跳登入視窗；只放記憶體、只用在 api.github.com。YEEP_NO_GH_TOKEN=1 → 不借用。"""
+    if os.environ.get("YEEP_NO_GH_TOKEN"):
+        return None
+    for k in ("GITHUB_TOKEN", "GH_TOKEN"):
+        if os.environ.get(k):
+            return os.environ[k].strip()
+    if _TOKEN["done"]:
+        return _TOKEN["value"]
+    _TOKEN["done"] = True
+    git = find_git()
+    if not git and run is None:
+        return None
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never", GIT_ASKPASS="", SSH_ASKPASS="")
+    kw = {"creationflags": 0x08000000} if sys.platform.startswith("win") else {}
     try:
-        req = urllib.request.Request(
-            f"https://api.github.com/repos/{REPO}/commits/{sha}/check-runs?per_page=100",
-            headers={"User-Agent": "Magpie-receive", "Accept": "application/vnd.github+json"})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            runs = json.loads(r.read().decode("utf-8")).get("check_runs", [])
-    except Exception as e:
-        return "error", f"讀不到雲端測試結果（{e}）"
-    return summarize_runs(runs)
+        p = (run or subprocess.run)([git or "git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n",
+                                    capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                    timeout=10, env=env, **kw)
+    except Exception:  # noqa: BLE001
+        return None
+    if getattr(p, "returncode", 1) == 0:
+        for line in (p.stdout or "").splitlines():
+            if line.startswith("password=") and line[9:].strip():
+                _TOKEN["value"] = line[9:].strip()
+    return _TOKEN["value"]
+
+
+def rate_limited(err, now=None):
+    """HTTP 403／429 而且是查詢次數用完 → 幾點恢復（epoch 秒）；不是 → None。"""
+    code = getattr(err, "code", None)
+    hdr = getattr(err, "headers", None)
+    if code not in (403, 429):
+        return None
+    now = time.time() if now is None else now
+    remaining = str(hdr.get("X-RateLimit-Remaining", "")) if hdr is not None else ""
+    if remaining != "0" and code != 429 and "rate limit" not in str(err).lower():
+        return None
+    try:
+        reset = int((hdr.get("X-RateLimit-Reset") if hdr is not None else 0) or 0)
+    except (TypeError, ValueError):
+        reset = 0
+    return reset or int(now) + 3600
+
+
+def ci_status(sha, opener=None):
+    """→ (狀態, 說明)。狀態：success / running / failure / none / ratelimit（GitHub 查詢次數用完）/ error。"""
+    url = f"https://api.github.com/repos/{REPO}/commits/{sha}/check-runs?per_page=100"
+    base = {"User-Agent": "Magpie-receive", "Accept": "application/vnd.github+json"}
+    tok = gh_token()
+    for hdr in ([dict(base, Authorization=f"Bearer {tok}")] if tok else []) + [base]:
+        try:
+            req = urllib.request.Request(url, headers=hdr)
+            with (opener or urllib.request.urlopen)(req, timeout=15) as r:
+                runs = json.loads(r.read().decode("utf-8")).get("check_runs", [])
+            return summarize_runs(runs)
+        except Exception as e:  # noqa: BLE001
+            if getattr(e, "code", None) == 401 and "Authorization" in hdr:
+                _TOKEN["value"] = None             # 登入過期：這次不借用，再試一次
+                continue
+            reset = rate_limited(e)
+            if reset:
+                RATE["reset"] = reset
+                return "ratelimit", f"GitHub 每小時的查詢次數用完了，{time.strftime('%H:%M', time.localtime(reset))} 恢復"
+            return "error", f"讀不到雲端測試結果（{e}）"
+    return "error", "讀不到雲端測試結果"
 
 
 def parse_version(v):
@@ -136,7 +197,7 @@ def receive(log=print, wait=True, root=None, ci=None, tests=None):
     log(f"    pending = v{new_ver}（{pending[:7]}）")
 
     log("2/4 確認雲端測試…")
-    waited = 0
+    waited = errors = 0
     while True:
         state, text = ci(pending)
         log(f"    {text}")
@@ -146,6 +207,23 @@ def receive(log=print, wait=True, root=None, ci=None, tests=None):
             time.sleep(WAIT_STEP)
             waited += WAIT_STEP
             continue
+        if state == "ratelimit" and wait:
+            # 查詢次數用完（v0.5.4）：等得到就等到恢復再查，不然說幾點再收
+            left = max(5, int(RATE["reset"] - time.time()) + 5)
+            if waited + left <= WAIT_MAX + 45 * 60:
+                log(f"    先等到恢復（約 {max(1, left // 60)} 分鐘），什麼都還沒改…")
+                time.sleep(left)
+                waited += left
+                continue
+        if state == "error" and wait and errors < 5:
+            errors += 1                        # 偶爾讀不到：再試幾次
+            time.sleep(WAIT_STEP)
+            waited += WAIT_STEP
+            continue
+        if state == "ratelimit":
+            log(f"✗ GitHub 查詢次數用完了，這次先不發佈（什麼都沒改）。"
+                f"{time.strftime('%H:%M', time.localtime(RATE['reset'] or time.time() + 3600))} 以後再收一次就好。")
+            return 1
         log("✗ 雲端測試沒有全部通過，這一版不發佈。")
         return 1
 

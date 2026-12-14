@@ -24,6 +24,7 @@ v0.5.3 還在 pending 沒收，這版接在它後面（release.json 的更新說
 - 追加（同一版、還沒收；使用者 11:14 的清單第 7 項）：想要卡片上一顆「補下載離線佇列」的按鈕。**沒做成 `magpie://`**：要寫 Windows 登錄檔註冊網址，
   而且 Yeep Hub 的按鈕規則是只能打開 https、資料夾、文件，不能執行程式（安全規則，不放寬）。改成：`gui.AUTO_QUEUE_FIRST_MS` 打開視窗 3 秒後先看一次離線佇列
   （以前第一次要等 60 秒），卡片 line 寫「離線佇列有 N 個：按「開啟」打開 Magpie，有網路就會自動補下載」。測試 `tests/test_v054.py::QueueOnOpenTest`。
+- 追加（使用者 12:03 收 Yeep Hub 遇到「rate limit exceeded」、同意借用已登入的 GitHub 帳號；11:14 清單第 4 項）：`tools/receive.py` 加 `gh_token`（`git credential fill`，和 yeep-core ghauth 一樣的做法；Magpie 不用 yeep-core 所以寫在這裡）、`rate_limited`、`ci_status(opener=)` 借用登入、401 不借用再試、認得 ratelimit；第 2 步 ratelimit → 等到恢復（最多再多 45 分鐘），error 再試 5 次。`tests/__init__.py` 設 `YEEP_NO_GH_TOKEN=1`。測試 4 項。`發佈與更新.md` 加一節。
 - 沒推 `claim/v0.5.4`：Claude 的環境刪不了 GitHub 上的分支；同一個對話一次只做一個軟體。舊的 `claim/v0.5.3` 請使用者在 GitHub 的 Branches 頁刪。
 
 ## v0.5.3（2026-12-12）— 整合第 1 階段：固定規則、多對話規則、快速改善｜狀態：已推 pending
