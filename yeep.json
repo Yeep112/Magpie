@@ -1,0 +1,17 @@
+{
+  "yeep": 1,
+  "id": "magpie",
+  "name": "Magpie",
+  "tagline": "從 Instagram、Facebook、Threads、YouTube 等存照片和影片",
+  "color": "#e0752d",
+  "group": "life",
+  "repo": "Yeep112/Magpie",
+  "launch": [
+    "Magpie.bat",
+    "Magpie.command"
+  ],
+  "version": {
+    "file": "magpie/__init__.py",
+    "regex": "__version__\\s*=\\s*\"([^\"]+)\""
+  }
+}

@@ -6,6 +6,23 @@
 
 - （目前沒有）
 
+## v0.5.4（2026-12-14）— yeep.json、Yeep Hub 卡片的即時數據｜狀態：已推 pending
+
+**為什麼**：使用者要每個 Yeep 軟體都放一份 `yeep.json`，並把即時數據寫給 Yeep Hub 的卡片（格式見 YeepHub 的 `docs/integration.md`）。
+v0.5.3 還在 pending 沒收，這版接在它後面（release.json 的更新說明把 v0.5.3 的也留著，收更新時一起發佈）。
+
+**做了什麼**
+- `yeep.json`（新）：YeepHub 的 `tools/make_yeep_json.py magpie` 產生；id 跟 YeepHub 的 apps.json 一樣，只是「Magpie 裝在這裡」。
+  電腦版從 main 的 zip 整包更新，所以裝好的資料夾也會有。
+- `magpie/yeepstatus.py`（新）：寫 `%LOCALAPPDATA%\Yeep\status\magpie.json`（Mac、Linux 見檔頭）：離線佇列幾個（有的話 warn）、最近下載的時間、
+  一行「最近一次：網站 狀態（最近 N 筆成功 M 筆）」。**不放網址、檔名**（卡片在別人看得到的螢幕上，也不收集任何資料，只寫在這台電腦）。
+  手機（a-Shell）不寫；`MAGPIE_HOME` 換過又沒設 `YEEPHUB_STATUS_DIR`（測試就是這樣）也不寫，才不會把測試資料寫到使用者真的 Yeep Hub。
+  任何錯誤都吞掉，不影響下載。
+- 寫的時機：`queue.save`（預設路徑時）、`history.add`、電腦版視窗打開時（背景執行緒）。
+- `Magpie.app/Contents/Info.plist` 版本跟著改；`docs/README.md` 檔案表加兩行。
+- 測試：`tests/test_v054.py`（yeep.json 格式和版本號、不寫的情況、佇列和紀錄更新卡片、不放網址、寫失敗不影響）。
+- 沒推 `claim/v0.5.4`：Claude 的環境刪不了 GitHub 上的分支；同一個對話一次只做一個軟體。舊的 `claim/v0.5.3` 請使用者在 GitHub 的 Branches 頁刪。
+
 ## v0.5.3（2026-12-12）— 整合第 1 階段：固定規則、多對話規則、快速改善｜狀態：已推 pending
 
 **為什麼**：使用者在主對話說「開始整合」：所有軟體補上 2026-12-11 的固定規則（輸入框游標放最後、展開／收起整列可點）、

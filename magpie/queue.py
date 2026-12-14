@@ -20,6 +20,9 @@ def load(path=None):
 
 def save(items, path=None):
     jsonfile.write(path or paths.queue_file(), items)
+    if path is None:
+        from . import yeepstatus
+        yeepstatus.write()                # Yeep Hub 卡片上的「離線佇列」
 
 
 def add(url, path=None, error=""):

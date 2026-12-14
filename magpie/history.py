@@ -62,6 +62,8 @@ def add(results):
         })
     items = list(reversed(new)) + items
     jsonfile.write(history_file(), items[:MAX_ITEMS])
+    from . import yeepstatus
+    yeepstatus.write()                    # Yeep Hub 卡片上的「最近下載」
 
 
 def find_ok(url):

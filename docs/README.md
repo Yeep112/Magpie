@@ -27,6 +27,8 @@
 | `magpie/engines/` | 下載引擎：`ytdlp`（影片）、`gallerydl`（照片 / 圖集）、`threads`（Threads 貼文：讀網頁裡的 JSON，內建）、`weverse`（Weverse 貼文：借用 yt-dlp 的 WeverseBaseIE 登入和簽名呼叫 `/post/v1.0/post-<ID>`，下載 attachment.photo）、`ogmeta`（網頁預覽，內建、不需套件） |
 | `magpie/config.py` | 設定（config.json）、預設值、檢查 |
 | `magpie/queue.py` | 離線佇列（queue.json） |
+| `magpie/yeepstatus.py` | 電腦版給 Yeep Hub 卡片的即時數據（離線佇列、最近下載）；手機和測試不寫 |
+| `yeep.json` | 讓 Yeep Hub 認得這個資料夾（YeepHub 的 `tools/make_yeep_json.py magpie` 產生） |
 | `magpie/updater.py` | 手機自動更新（GitHub main.zip）、更新 yt-dlp / gallery-dl |
 | `magpie/paths.py` | 資料夾位置、`is_ios()` |
 | `magpie/media.py` | 檔案類型、檔名整理 |

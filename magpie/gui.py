@@ -565,6 +565,8 @@ def main(flags=()):
         return 0                                     # 已經有 Magpie 視窗開著：交給它，不開第二個
     root = tk.Tk()
     app = App(root, check_updates=True)
+    from . import yeepstatus
+    threading.Thread(target=yeepstatus.write, daemon=True).start()   # Yeep Hub 卡片的即時數據（離線佇列、最近下載）
     inbox = _queue.Queue()
     try:
         server = single.Server(inbox.put)
