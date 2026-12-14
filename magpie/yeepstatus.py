@@ -46,6 +46,10 @@ def build(queue_items, history_items):
         items.append({"label": "最近下載", "value": (it.get("time") or "")[5:] or "—"})
         status = history.STATUS_TEXT.get(it.get("status"), it.get("status", ""))
         line = f"最近一次：{it.get('site', '')} {status}（最近 {min(50, len(history_items))} 筆成功 {ok} 筆）".strip()
+    if n:
+        # 卡片上的按鈕只能打開資料夾、網址（Yeep Hub 的安全規則），所以不做「補下載」按鈕：
+        # 按「開啟」打開 Magpie，有網路 3 秒內就會自動補（gui.AUTO_QUEUE_FIRST_MS）
+        line = f"離線佇列有 {n} 個：按「開啟」打開 Magpie，有網路就會自動補下載"
     return {"updated": time.strftime("%Y-%m-%dT%H:%M:%S"), "items": items, "line": line[:80]}
 
 

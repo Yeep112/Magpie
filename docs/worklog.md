@@ -21,6 +21,9 @@ v0.5.3 還在 pending 沒收，這版接在它後面（release.json 的更新說
 - 寫的時機：`queue.save`（預設路徑時）、`history.add`、電腦版視窗打開時（背景執行緒）。
 - `Magpie.app/Contents/Info.plist` 版本跟著改；`docs/README.md` 檔案表加兩行。
 - 測試：`tests/test_v054.py`（yeep.json 格式和版本號、不寫的情況、佇列和紀錄更新卡片、不放網址、寫失敗不影響）。
+- 追加（同一版、還沒收；使用者 11:14 的清單第 7 項）：想要卡片上一顆「補下載離線佇列」的按鈕。**沒做成 `magpie://`**：要寫 Windows 登錄檔註冊網址，
+  而且 Yeep Hub 的按鈕規則是只能打開 https、資料夾、文件，不能執行程式（安全規則，不放寬）。改成：`gui.AUTO_QUEUE_FIRST_MS` 打開視窗 3 秒後先看一次離線佇列
+  （以前第一次要等 60 秒），卡片 line 寫「離線佇列有 N 個：按「開啟」打開 Magpie，有網路就會自動補下載」。測試 `tests/test_v054.py::QueueOnOpenTest`。
 - 沒推 `claim/v0.5.4`：Claude 的環境刪不了 GitHub 上的分支；同一個對話一次只做一個軟體。舊的 `claim/v0.5.3` 請使用者在 GitHub 的 Branches 頁刪。
 
 ## v0.5.3（2026-12-12）— 整合第 1 階段：固定規則、多對話規則、快速改善｜狀態：已推 pending

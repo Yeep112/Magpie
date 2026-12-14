@@ -80,3 +80,18 @@ class StatusTest(TempHome):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QueueOnOpenTest(TempHome):
+    def test_card_says_open_to_retry(self):
+        d = yeepstatus.build([{"url": "a"}, {"url": "b"}], [])
+        self.assertIn("按「開啟」", d["line"])
+        self.assertIn("2 個", d["line"])
+        self.assertLessEqual(len(d["line"]), 80)
+        self.assertEqual(yeepstatus.build([], [])["line"], "")
+
+    def test_first_check_soon_after_opening(self):
+        src = (ROOT / "magpie" / "gui.py").read_text(encoding="utf-8")
+        self.assertIn("root.after(AUTO_QUEUE_FIRST_MS, self._auto_queue_tick)", src)
+        from magpie import gui
+        self.assertLessEqual(gui.AUTO_QUEUE_FIRST_MS, 5000)

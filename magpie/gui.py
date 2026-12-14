@@ -17,6 +17,7 @@ from .legal import DISCLAIMER
 
 QUALITY = (("最高畫質", "best"), ("1080p", "1080"), ("720p", "720"), ("480p", "480"))
 AUTO_QUEUE_MS = 60 * 1000          # 每 60 秒看一次：有網路、離線佇列有東西，就自動補下載
+AUTO_QUEUE_FIRST_MS = 3 * 1000     # 打開視窗 3 秒後先看一次（v0.5.4：從 Yeep Hub 按「開啟」就會補下載，不用等 1 分鐘）
 CURSOR_END_CLASSES = ("TEntry", "Entry", "TCombobox", "TSpinbox", "Spinbox")
 
 
@@ -227,7 +228,7 @@ class App:
                              daemon=True).start()
         root.after(150, self._poll)
         root.after(400, self.autofill_clipboard)
-        root.after(AUTO_QUEUE_MS, self._auto_queue_tick)
+        root.after(AUTO_QUEUE_FIRST_MS, self._auto_queue_tick)
         root.bind("<FocusIn>", lambda e: self.autofill_clipboard())
 
     # ---- 畫面 ----
