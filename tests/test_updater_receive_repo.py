@@ -217,6 +217,33 @@ class ReceiveFlowTest(unittest.TestCase):
         branches = self.git(self.tmp, "--git-dir", str(self.origin), "branch")
         self.assertNotIn("pending", branches)
 
+    def test_both_sides_record(self):
+        """資料夾雙擊和 Yeep Hub 的收更新互相提醒（.git/yeep-receive.json，和 Yeep Hub 一樣的格式）。"""
+        import os as _os
+        from unittest import mock
+        RM = receive._rm()
+        self.assertIsNotNone(RM)
+        with mock.patch.dict(_os.environ, {"YEEP_RECEIVE_BY": "yeephub"}):
+            self.assertEqual(receive.receive(log=lambda *_: None, root=self.user, ci=lambda sha: ("success", "ok"),
+                                             tests=lambda root: True), 0)
+        rec = RM.read(str(self.user))
+        self.assertEqual((rec["state"], rec["by"], rec["version"], rec["result"]), ("done", "yeephub", "0.2.0", "published"))
+        self.assertTrue((self.user / ".git" / "yeep-receive.json").is_file())
+        logs = []                                                   # 資料夾再按一次：沒東西可收，不蓋掉，說上次是誰收的
+        receive.receive(log=logs.append, root=self.user, ci=lambda sha: ("success", "ok"), tests=lambda root: True)
+        self.assertEqual(RM.read(str(self.user)), rec)
+        self.assertTrue(any("上次收更新：" in x and "從Yeep Hub收了 v0.2.0（已發佈）" in x for x in logs), logs)
+        other = _sp.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:                                                        # 另一邊正在收：不開始
+            RM.start(str(self.user), "0.3.0", by="folder", pid=other.pid)
+            logs = []
+            self.assertEqual(receive.receive(log=logs.append, root=self.user, ci=lambda sha: ("success", "ok"),
+                                             tests=lambda root: True), 1)
+            self.assertTrue(any("資料夾的收更新正在收" in x for x in logs), logs)
+        finally:
+            other.kill()
+            other.wait()
+
     def test_failed_ci_publishes_nothing(self):
         code = receive.receive(log=lambda *_: None, root=self.user, ci=lambda sha: ("failure", "Mac"),
                                tests=lambda root: True, wait=False)

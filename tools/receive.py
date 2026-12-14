@@ -162,12 +162,48 @@ def version_at(git, ref):
     return m.group(1) if m else None
 
 
+def _rm():
+    """tools/receivemark.py（兩邊收更新互相提醒）；import 不到就不記（收更新照樣跑）。"""
+    try:
+        here = str(Path(__file__).resolve().parent)
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import receivemark
+        return receivemark
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def receive(log=print, wait=True, root=None, ci=None, tests=None):
+    """可以在資料夾雙擊收更新.bat，也可以從 Yeep Hub 收（同一個 bat，Yeep Hub 多設 YEEP_RECEIVE_BY=yeephub）；
+    兩邊用 .git/yeep-receive.json 互相提醒：另一邊正在收就不開始，收完記下誰收了哪一版。"""
+    root = Path(root or ROOT)
+    rm = _rm()
+    prev = None
+    if rm:
+        try:
+            prev = rm.start(str(root))
+        except rm.Busy as e:
+            log(f"✗ {e}")
+            return 1
+        if prev and prev.get("state") == "done":
+            log(f"（上次收更新：{rm.describe(prev)}）")
+    out = {}
+    try:
+        return _receive(log, wait, root, ci, tests, out)
+    finally:
+        if rm:
+            if out.get("version"):
+                rm.finish(str(root), "published" if out.get("published") else "not_published", out["version"])
+            else:
+                rm.cancel(str(root), prev)       # 沒有東西可收：不蓋掉上一次的紀錄
+
+
+def _receive(log, wait, root, ci, tests, out):
     exe = find_git()
     if not exe:
         log("✗ 找不到 git。請先安裝 GitHub Desktop（https://desktop.github.com）。")
         return 1
-    root = Path(root or ROOT)
     ci = ci or ci_status
     tests = tests or run_tests
     git = Git(exe, root)
@@ -195,6 +231,7 @@ def receive(log=print, wait=True, root=None, ci=None, tests=None):
             log(f"✗ pending 的版本 v{new_ver} 沒有比 main 的 v{old_ver} 新。請 Claude 改版本號。")
             return 1
     log(f"    pending = v{new_ver}（{pending[:7]}）")
+    out["version"] = new_ver
 
     log("2/4 確認雲端測試…")
     waited = errors = 0
@@ -258,6 +295,7 @@ def receive(log=print, wait=True, root=None, ci=None, tests=None):
         return 1
     git("push", "origin", "--delete", "pending", check=False)      # 收完就清掉，避免重複收
     git("branch", "--set-upstream-to=origin/main", "main", check=False)
+    out["published"] = True
     log(f"\n✓ 已發佈 Magpie v{new_ver}。")
     log("  手機上的 Magpie 下次有網路時會自動更新（也可以在 a-Shell 打：python ~/Documents/Magpie/app/run.py update）")
     return 0

@@ -4,11 +4,13 @@
 
 ## 進行中
 
-- 2026-12-14 12:50 Yeep Hub 那個對話：收更新接上 yeep-core receivemark（資料夾和 Yeep Hub 兩邊收更新互相提醒）＋寫進 CLAUDE.md；併進還沒收的這一版；會改收更新程式、CLAUDE.md、worklog。這段時間請先別改收更新的檔案。
-
 - （目前沒有）
 
 ## v0.5.4（2026-12-14）— yeep.json、Yeep Hub 卡片的即時數據｜狀態：已推 pending
+
+- **收更新兩邊互相提醒**（使用者 12:29、12:35）：`tools/receivemark.py`（從 yeep-core 1.3.0 整份複製，Magpie 不用 yeep-core）；
+  `tools/receive.py` 包一層（另一邊正在收就不開始、印上次收更新、結束記下誰收了哪一版／沒東西可收不蓋掉）。測試 `ReceiveFlowTest.test_both_sides_record`。
+  CLAUDE.md、AGENTS.md 加規則。只有一個 workflow，沒有「另一個 workflow 還在排隊」的問題。
 
 **為什麼**：使用者要每個 Yeep 軟體都放一份 `yeep.json`，並把即時數據寫給 Yeep Hub 的卡片（格式見 YeepHub 的 `docs/integration.md`）。
 v0.5.3 還在 pending 沒收，這版接在它後面（release.json 的更新說明把 v0.5.3 的也留著，收更新時一起發佈）。
