@@ -8,6 +8,8 @@
 
 ## v0.5.4（2026-12-14）— yeep.json、Yeep Hub 卡片的即時數據｜狀態：已推 pending
 
+- 16:44 追加：推 pending 之前的檢查 `tools/prepush.py`（從 yeep-core 1.3.0 整份複製成 `tools/prepush_core.py`）：版本號要比 main 新（收過的版號不再推）、接在最新的 pending 和 main 後面。CLAUDE.md／AGENTS.md 加一條。只給 Claude 推之前用，不影響軟體本身。
+
 - 13:15 追加：yeep-core 1.3.0 receivemark 多一次性標記（Mac 的 Yeep Hub 用 Terminal 開 .command，環境變數傳不過去；`by_now(folder=)` 讀、`start` 用過就刪），重新複製。
 
 - **收更新兩邊互相提醒**（使用者 12:29、12:35）：`tools/receivemark.py`（從 yeep-core 1.3.0 整份複製，Magpie 不用 yeep-core）；

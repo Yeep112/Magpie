@@ -10,6 +10,7 @@
 - Python 3.9 相容；文字檔一律 UTF-8；介面訊息用繁體中文。
 - 測試只能寫在暫存資料夾，用完刪掉（`tests/test_zz_cleanup.py` 會檢查）；程式產生的暫存放在 `Magpie/tmp`，由 `core.cleanup_tmp()` 清。
 - 收更新兩種收法（Yeep Hub、資料夾雙擊收更新.bat）都要能用，用 `.git/yeep-receive.json` 互相提醒（詳見 CLAUDE.md）。
+- 推 pending 之前跑 `python tools/prepush.py`（收過的版號不要再推；詳見 CLAUDE.md）。
 - 改到更新流程要同時更新 `發佈與更新.md`、README「怎麼更新」、`docs/worklog.md`、release.json。
 - 測試：`python -m unittest discover -s tests -t .`
 - 好幾個對話同時改：先推 `claim/<版本>` 佔版本號、`pending` 只往上疊不覆蓋、開工寫進 `docs/worklog.md` 最上面的「進行中」——詳見 CLAUDE.md「好幾個對話同時更新」。
