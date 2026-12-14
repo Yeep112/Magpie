@@ -189,12 +189,19 @@ def receive(log=print, wait=True, root=None, ci=None, tests=None):
         if prev and prev.get("state") == "done":
             log(f"（上次收更新：{rm.describe(prev)}）")
     out = {}
+    seen = []           # 印出來的最後幾行：在資料夾雙擊收的那次沒發佈，Yeep Hub 卡片和 AI 也看得到原因（receivemark 1.5.0）
+
+    def tee(*parts):
+        seen.append(" ".join(str(x) for x in parts))
+        del seen[:-200]
+        return log(*parts)
     try:
-        return _receive(log, wait, root, ci, tests, out)
+        return _receive(tee, wait, root, ci, tests, out)
     finally:
         if rm:
             if out.get("version"):
-                rm.finish(str(root), "published" if out.get("published") else "not_published", out["version"])
+                rm.finish(str(root), "published" if out.get("published") else "not_published", out["version"],
+                          tail=rm.clean_tail([ln for x in seen for ln in x.splitlines()]))
             else:
                 rm.cancel(str(root), prev)       # 沒有東西可收：不蓋掉上一次的紀錄
 

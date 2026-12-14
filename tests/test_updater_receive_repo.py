@@ -228,6 +228,7 @@ class ReceiveFlowTest(unittest.TestCase):
                                              tests=lambda root: True), 0)
         rec = RM.read(str(self.user))
         self.assertEqual((rec["state"], rec["by"], rec["version"], rec["result"]), ("done", "yeephub", "0.2.0", "published"))
+        self.assertTrue(rec.get("tail"), rec)                      # 印出來的最後幾行也存（Yeep Hub 看得到原因）
         self.assertTrue((self.user / ".git" / "yeep-receive.json").is_file())
         logs = []                                                   # 資料夾再按一次：沒東西可收，不蓋掉，說上次是誰收的
         receive.receive(log=logs.append, root=self.user, ci=lambda sha: ("success", "ok"), tests=lambda root: True)

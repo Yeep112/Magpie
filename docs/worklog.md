@@ -6,6 +6,13 @@
 
 - （目前沒有）
 
+## v0.5.4 追加（2026-12-14，Yeep Hub 對話）— 收更新留下最後幾行｜狀態：已推 pending
+
+使用者 22:16 貼回 Yeep Hub 的改進清單第 1 項。v0.5.4 還沒發佈，併進同一版。
+
+- `tools/receivemark.py` 換成 yeep-core 1.5.0 的整份複製（多 `finish(tail=)`、`Capture`、`clean_tail`）。
+- `tools/receive.py`：印出來的最後幾行存進 `.git/yeep-receive.json`（Yeep Hub v0.11.0 起在卡片、通知、AI 說原因）。測試 `tests/test_updater_receive_repo.py` 多檢查 `tail`。
+
 ## v0.5.4（2026-12-14）— yeep.json、Yeep Hub 卡片的即時數據｜狀態：已推 pending
 
 - 16:44 追加：推 pending 之前的檢查 `tools/prepush.py`（從 yeep-core 1.3.0 整份複製成 `tools/prepush_core.py`）：版本號要比 main 新（收過的版號不再推）、接在最新的 pending 和 main 後面。CLAUDE.md／AGENTS.md 加一條。只給 Claude 推之前用，不影響軟體本身。
