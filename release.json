@@ -1,7 +1,8 @@
 {
-  "version": "0.6.0",
+  "version": "0.6.1",
   "date": "2026-12-15",
   "notes": [
-    "Yeep Hub 的 Magpie 卡片看得出 Magpie 開著沒有（電腦版視窗開著時寫進即時數據）；開著的是舊版時，Yeep Hub 會提醒關掉再打開"
+    "iPhone：存進照片的照片、影片日期一律用「現在」，存完就在圖庫最下面看得到（以前會用影片上傳／貼文的時間，排到很前面，看起來像沒存到）",
+    "想照貼文時間排的話：python run.py config post_date=true"
   ]
 }

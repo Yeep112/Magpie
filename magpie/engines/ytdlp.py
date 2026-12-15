@@ -97,6 +97,7 @@ def build_options(job, separate=True):
         "retries": 3,
         "concurrent_fragment_downloads": FRAGMENTS,
         "overwrites": True,
+        "updatetime": False,                         # 不要把檔案時間改成上傳時間（日期另外由 Download.date 處理）
         "writethumbnail": False,
         "writeinfojson": False,
     }

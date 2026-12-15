@@ -150,6 +150,10 @@ def grab(url, cfg, engines=None, is_online=None, log=print, run_command=None, ex
                 # 全部都要進照片：照片 app 不收的影片、圖片格式先轉好（純聲音收不了，還是放「檔案」）
                 files = [str(convert.to_photos_format(f, job.run, log)) if convert.needs_convert(f) else f
                          for f in files]
+                if not cfg.get("post_date", False):
+                    # 日期一律用現在：不然照片 app 會照影片上傳／貼文的時間排到很前面，看起來像沒存到
+                    for f in files:
+                        postdate.make_fresh(f, run=job.run)
             res.files, res.to_photos, res.to_files = place(files, site, cfg)
             res.engine = name
             res.status = "ok"

@@ -6,6 +6,17 @@
 
 - （目前沒有）
 
+## v0.6.1（2026-12-15）— 存進照片的日期用現在｜狀態：已推 pending
+
+- 使用者 23:27：分享 YouTube Shorts，a-Shell 下載成功、自動跳回捷徑、通知「✓ 存進照片」，但照片 app 裡「沒有存檔到」。
+  原因（推測，等使用者在照片 app 的「最近儲存」確認）：yt-dlp 預設 `updatetime` 把檔案時間改成**上傳時間**、gallery-dl 的 mtime 後處理改成**貼文時間**，
+  影片也可能帶舊的 creation_time，照片 app 就把它排到很久以前。v0.5.0 把 post_date 預設關掉，只關了 Magpie 自己寫日期，引擎改的時間還在。
+- `postdate.make_fresh(path, run)`：影片用 ffmpeg -c copy 把 creation_time 改成現在；JPEG 的 EXIF 不動；檔案時間改成現在。不丟例外、失敗留原檔。
+- `core.grab`：iPhone、save_to=photos、post_date 關（預設）時，轉檔之後對每個檔案 `make_fresh`。post_date 開的照舊用貼文時間。
+- `engines/ytdlp.build_options`：`updatetime: False`（日期另外由 Download.date 處理，post_date 開的時候用）。
+- 另外看到 a-Shell 的 yt-dlp 提醒「No supported JavaScript runtime」（YouTube 要 deno 之類的 JS 執行環境，a-Shell 沒有），可能少了一些畫質；還沒處理。
+- 測試：tests/test_v061.py。
+
 ## v0.6.0（2026-12-15，Yeep Hub 對話）— Yeep Hub 卡片的「開著」｜狀態：已推 pending
 
 使用者 10:49 貼回 Yeep Hub 對話的改進清單第 2 項（Magpie、兩個 launcher 也寫即時數據）。Magpie 的即時數據 v0.5.4 就有了（離線佇列、最近下載），這版只補 running。

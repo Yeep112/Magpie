@@ -106,6 +106,28 @@ def stamp(path, when, run=None):
     return wrote
 
 
+def make_fresh(path, run=None, now=None):
+    """存進照片時用「現在」當日期（使用者沒開 post_date 時）：照片 app 才會把它排在最下面，一存就看得到。
+
+    yt-dlp、gallery-dl 預設會把檔案時間改成影片上傳／貼文的時間，影片本身也可能帶著舊的 creation_time，
+    照片 app 就把它排到好幾個月、好幾年前，看起來像「沒存到」。
+    影片：ffmpeg 只改 creation_time（-c copy）；JPEG 已經有的 EXIF 不動（多半沒有）；全部的檔案時間改成現在。不會丟例外。
+    """
+    now = time.time() if now is None else now
+    p = Path(path)
+    wrote = False
+    try:
+        if p.suffix.lower() in VIDEO_EXTS and run is not None:
+            wrote = stamp_video(p, now, run)
+    except Exception:
+        wrote = False
+    try:
+        os.utime(str(p), (now, now))
+    except OSError:
+        pass
+    return wrote
+
+
 def parse_date(value):
     """各引擎給的日期（Unix 時間、"20261210"、datetime）→ Unix 時間；看不懂回傳 0。"""
     if not value:
