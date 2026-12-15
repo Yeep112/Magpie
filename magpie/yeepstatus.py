@@ -17,6 +17,14 @@ import time
 from . import jsonfile, paths
 
 APP_ID = "magpie"
+RUNNING = None          # v0.6.0：電腦版視窗開著時 {"version", "pid"}（Yeep Hub 卡片的「開著」、開著的是舊版時提醒關掉再開）
+
+
+def mark_running(version):
+    """電腦版視窗打開時呼叫一次：之後寫的即時數據都帶 running（pid 關掉以後 Yeep Hub 自己看得出來）。"""
+    global RUNNING
+    RUNNING = {"version": str(version), "pid": os.getpid()}
+    return RUNNING
 
 
 def status_dir():
@@ -61,7 +69,14 @@ def write():
             return None
         from . import history, queue
         path = os.path.join(d, APP_ID + ".json")
-        jsonfile.write(path, build(queue.load(), history.recent(50)))
+        data = build(queue.load(), history.recent(50))
+        running = RUNNING
+        if running is None:                  # 指令列下載（另一個程式）寫的：視窗開著的那個 running 留著，不要蓋掉
+            old = jsonfile.read(path, None)
+            running = old.get("running") if isinstance(old, dict) else None
+        if isinstance(running, dict) and running.get("pid"):
+            data["running"] = running
+        jsonfile.write(path, data)
         return path
     except Exception:  # noqa: BLE001 — 給卡片看的，壞了也不能影響下載
         return None

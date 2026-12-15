@@ -6,6 +6,14 @@
 
 - （目前沒有）
 
+## v0.6.0（2026-12-15，Yeep Hub 對話）— Yeep Hub 卡片的「開著」｜狀態：已推 pending
+
+使用者 10:49 貼回 Yeep Hub 對話的改進清單第 2 項（Magpie、兩個 launcher 也寫即時數據）。Magpie 的即時數據 v0.5.4 就有了（離線佇列、最近下載），這版只補 running。
+- `magpie/yeepstatus.py`：`RUNNING`／`mark_running(version)`；`write` 帶 `running: {version, pid}`（格式見 Yeep Hub `docs/integration.md`）。
+  指令列下載（另一個程式，`RUNNING` 是 None）寫的時候把檔案裡原本的 running 留著，不要蓋掉視窗那個（pid 關了 Yeep Hub 自己看得出來）。
+- `magpie/gui.py`：開視窗時 `mark_running(__version__)`。Magpie 不收別的軟體的訊息（沒有要帶的資料），apps.json 不寫 accepts。
+- 版本號：`magpie/__init__.py`、`release.json`、`Magpie.app` 的 Info.plist。測試 `tests/test_v060.py`。
+
 ## v0.5.4 追加（2026-12-15，Yeep Hub 對話）— 用完的 claim 分支由 GitHub Actions 自動刪｜狀態：已推 pending
 
 使用者 00:10「除了 Tallomi 都加上去吧」：Claude 在雲端刪不了分支（代理擋，HTTP 403）。v0.5.4 還沒發佈，所以併進同一版（只加 CI，不改程式）。
