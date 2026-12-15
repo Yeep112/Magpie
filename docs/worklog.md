@@ -6,6 +6,20 @@
 
 - （目前沒有）
 
+## v0.6.2（2026-12-15）— 通知說檔案在哪、自動更新放到回到捷徑之後｜狀態：已推 pending
+
+使用者 23:40 貼回上一版的改進清單（4 項全做）。
+- 通知：`shortcut.summarize(..., post_date=)` → 「✓ 存進照片：N 個檔案（在圖庫最下面）」，post_date 開的寫「照貼文時間排在圖庫裡」。
+  上次沒存到的（`core.stash_inbox`）改成**第一行** 「⚠ 上次有 N 個沒存進照片：在「檔案」app › a-Shell › Magpie › downloads › 未存進照片」。
+- YouTube 的「No supported JavaScript runtime」：yt-dlp 支援的 JS 執行環境（deno、node、bun、quickjs）a-Shell 都沒有、也裝不了，所以只換訊息：
+  `ytdlp._Logger.warning` 換成一行 `（提醒）JS_RUNTIME_NOTE`（一次下載只說一次）；捷徑模式畫面本來就不顯示「（提醒）」開頭的，只記在 logs/shortcut.log。
+  電腦版提示可以裝免費的 deno。
+- 自動更新：捷徑模式 `_grab` 不再在最後 `maybe_auto_update`；改在 `_cmd_grab` 的 finally、`_open_url("shortcuts://")` **之後** `_update_after_return()`
+  （`maybe_auto_update(..., engines=False)` 不跑 pip，一天一次；出錯吞掉）。更新好了 `updater.remember_update()` 記在 `update_note.json`，
+  下次捷徑通知 `pop_update_note()` 加「⇪ Magpie 已自動更新到 vX」。iOS 在背景停掉 a-Shell 也沒關係：`install_zip` 先解到 .new 才換，失敗維持舊版。
+  非捷徑（a-Shell 手打、電腦版指令列）照舊在下載完更新。發佈與更新.md、README「怎麼更新」已改。
+- 測試：tests/test_v062.py。
+
 ## v0.6.1（2026-12-15）— 存進照片的日期用現在｜狀態：已推 pending
 
 - 使用者 23:27：分享 YouTube Shorts，a-Shell 下載成功、自動跳回捷徑、通知「✓ 存進照片」，但照片 app 裡「沒有存檔到」。

@@ -117,6 +117,20 @@ def _cmd_grab(texts, version, is_online, engines, log, out, cfg):
         if version:
             ios_shortcut.remind_if_old(version, out)
             _open_url("shortcuts://")                # 回到捷徑，讓它接著把檔案存進照片
+            _update_after_return(cfg, is_online, out)   # 自動更新放在回到捷徑之後，不拖慢存照片
+
+
+def _update_after_return(cfg, is_online, out):
+    """回到捷徑之後，a-Shell 在背景檢查 Magpie 有沒有新版（一天一次、不跑 pip）。
+    更新好了記下來，下次的通知再說；被 iOS 中途停掉也沒關係（新版先解到旁邊才換，下次再試）。"""
+    try:
+        cfg = cfg if cfg is not None else config.load()
+        msg = updater.maybe_auto_update(cfg, is_online or network.online, log=lambda *_: None, engines=False)
+        if msg:
+            out(f"⇪ {msg}")
+            updater.remember_update(msg)
+    except Exception as e:                            # 更新出錯不能影響這次下載
+        out(f"（提醒）背景檢查更新失敗：{type(e).__name__}: {e}")
 
 
 def _not_media(url):
@@ -226,7 +240,7 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
         notify.send(cfg, notify.summary(results))
     if online and notify.enabled(cfg):
         notify.remind_cookies(cfg)                        # cookies 快過期：提前用 Telegram 提醒
-    if online:
+    if online and not version:                        # 捷徑模式：回到捷徑之後才檢查（_update_after_return）
         msg = updater.maybe_auto_update(cfg, is_online)
         if msg:
             out(f"⇪ {msg}")
@@ -234,12 +248,17 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
     n_inbox = len([p for p in paths.inbox().iterdir() if media.is_media(p)])
     if n_inbox:
         out(f"→ {n_inbox} 個檔案在 Magpie/inbox，等捷徑存進照片")
+    by_post = bool(cfg.get("post_date", False))
     if version and update_lines is not None:
         # 直接按捷徑：更新結果 + 補下載的結果（捷徑新版的提醒已經在 update_lines，summarize 不再重複）
-        done = ios_shortcut.summarize(results, n_inbox, 0, stashed=stashed)
+        done = ios_shortcut.summarize(results, n_inbox, 0, stashed=stashed, post_date=by_post)
         ios_shortcut.write_notice("\n".join(update_lines + [f"↻ 補下載離線時記下的 {len(backlog)} 個連結：", done]))
     elif version:
-        ios_shortcut.write_notice(ios_shortcut.summarize(results, n_inbox, version, stashed=stashed))
+        text = ios_shortcut.summarize(results, n_inbox, version, stashed=stashed, post_date=by_post)
+        note = updater.pop_update_note()               # 上次回到捷徑之後在背景更新的
+        if note:
+            text += f"\n⇪ Magpie {note.replace('已更新到', '已自動更新到')}"
+        ios_shortcut.write_notice(text)
     failed = [r for r in results if r.status in ("failed", "need_login") and r.url in urls]
     return 1 if failed else 0
 

@@ -44,9 +44,14 @@ def format_for(quality="best", audio_only=False, separate=True):
     return f"bestvideo[ext=mp4][vcodec^=avc1]{h}+bestaudio[ext=m4a]/{single}"
 
 
+JS_RUNTIME_NOTE = ("YouTube：找不到 JS 執行環境，有些畫質可能拿不到（iPhone 的 a-Shell 裝不了，影片照樣下載；"
+                   "電腦可以安裝免費的 deno：https://deno.com）")
+
+
 class _Logger:
     def __init__(self, log):
         self.log = log
+        self.js_warned = False
 
     def debug(self, msg):
         pass
@@ -57,6 +62,12 @@ class _Logger:
     def warning(self, msg):
         if "won't be merged" in msg or "ffmpeg" in msg.lower():
             return                        # 預期中的情況（iPhone 上），我們自己合成
+        if "javascript runtime" in msg.lower():
+            # YouTube 要 JS 執行環境（deno 等）；a-Shell 裝不了。換成一行中文（捷徑模式畫面上不顯示，只記在 log）
+            if not self.js_warned:
+                self.js_warned = True
+                self.log(f"  （提醒）{JS_RUNTIME_NOTE}")
+            return
         self.log(f"  （提醒）{msg}")
 
     def error(self, msg):

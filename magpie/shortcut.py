@@ -69,9 +69,11 @@ def notice_file():
     return paths.home() / "notice.txt"
 
 
-def summarize(results, n_inbox, version=CURRENT_VERSION, no_urls=False, stashed=0):
+def summarize(results, n_inbox, version=CURRENT_VERSION, no_urls=False, stashed=0, post_date=False):
     """給捷徑通知用的幾行字（不含 token、cookies 等私人資料，只有結果和網站名稱）。"""
     lines = []
+    if stashed:                                       # 放最前面：上次的檔案沒存到，使用者要先知道
+        lines.append(f"⚠ 上次有 {stashed} 個沒存進照片：在「檔案」app › a-Shell › Magpie › downloads › 未存進照片")
     if no_urls:
         lines.append("✗ 沒有找到網址（請從 app 的「分享」選 Magpie，或先複製連結）")
     ok = [r for r in results if r.status == "ok"]
@@ -79,7 +81,8 @@ def summarize(results, n_inbox, version=CURRENT_VERSION, no_urls=False, stashed=
     dup = [r for r in results if r.status == "duplicate"]
     bad = [r for r in results if r.status not in ("ok", "queued", "duplicate")]
     if n_inbox:
-        lines.append(f"✓ 存進照片：{n_inbox} 個檔案")
+        where = "照貼文時間排在圖庫裡" if post_date else "在圖庫最下面"
+        lines.append(f"✓ 存進照片：{n_inbox} 個檔案（{where}）")
     elif ok:
         lines.append(f"✓ 下載好 {len(ok)} 個（放在「檔案」app：a-Shell › Magpie › downloads）")
     for r in ok:
@@ -106,8 +109,6 @@ def summarize(results, n_inbox, version=CURRENT_VERSION, no_urls=False, stashed=
     if cookie_trouble:
         from . import cookiehelp
         lines.append(cookiehelp.short_line())
-    if stashed:
-        lines.append(f"· 上次沒存的 {stashed} 個檔案移到「檔案」app：a-Shell › Magpie › downloads › 未存進照片")
     if outdated(version):
         lines.append(outdated_text())
     return "\n".join(lines) or "Magpie 完成"

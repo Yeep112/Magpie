@@ -224,6 +224,27 @@ def mark_checked(now=None):
     jsonfile.write(_state_path(), {"last_check": time.time() if now is None else now})
 
 
+UPDATE_NOTE_FILE = "update_note.json"
+
+
+def remember_update(msg):
+    """在背景更新好了，但這次的通知已經顯示過：記下來，下次的通知再說「已自動更新到 vX」。"""
+    first = (msg or "").splitlines()[0].rstrip("：:") if msg else ""
+    if first:
+        jsonfile.write(paths.home() / UPDATE_NOTE_FILE, {"text": first})
+
+
+def pop_update_note():
+    """拿出上次在背景更新的訊息（拿過就刪）。沒有回傳空字串。"""
+    p = paths.home() / UPDATE_NOTE_FILE
+    data = jsonfile.read(p, {})
+    try:
+        p.unlink()
+    except OSError:
+        pass
+    return str(data.get("text", "")) if isinstance(data, dict) else ""
+
+
 def startup_check(cfg, is_online, say, fetch=_fetch, root=None):
     """電腦版視窗打開時在背景做：到了該檢查的時間就檢查，有新版就更新，告訴使用者重開才會生效。"""
     msg = maybe_auto_update(cfg, is_online, fetch=fetch, root=root)
@@ -233,8 +254,9 @@ def startup_check(cfg, is_online, say, fetch=_fetch, root=None):
     return msg
 
 
-def maybe_auto_update(cfg, is_online, log=print, fetch=_fetch, root=None):
-    """下載完之後順便做：有網路、到了該檢查的時間，才去檢查。回傳訊息或 None。"""
+def maybe_auto_update(cfg, is_online, log=print, fetch=_fetch, root=None, engines=True):
+    """下載完之後順便做：有網路、到了該檢查的時間，才去檢查。回傳訊息或 None。
+    engines=False：不順便跑 pip（手機回到捷徑之後在背景做時，pip 太久，引擎留給「直接按捷徑」或下載失敗時更新）。"""
     if not cfg.get("auto_update", True) or not auto_update_due():
         return None
     if not is_online():
@@ -242,6 +264,7 @@ def maybe_auto_update(cfg, is_online, log=print, fetch=_fetch, root=None):
     mark_checked()
     updated, msg = update_app(log=lambda *_: None, fetch=fetch, root=root)
     if updated:
-        maybe_upgrade_engines(log=lambda *_: None)     # 程式更新了才順便看引擎，而且一週一次就好
+        if engines:
+            maybe_upgrade_engines(log=lambda *_: None)     # 程式更新了才順便看引擎，而且一週一次就好
         return msg
     return None
