@@ -165,20 +165,28 @@ def _grab(texts, version, is_online, engines, log, out, cfg, stashed=0):
         if not version:
             out("沒有找到網址。用法：python run.py <網址>（說明：python run.py help）")
             return 2
-        # 直接按捷徑（沒有分享網址）＝ 收更新，再補下載離線時記下的連結
+        # 直接按捷徑（沒有分享網址）＝ 收更新，再補下載離線時記下的連結；上次沒存到的放回來一起存
+        restored, left = core.restore_leftovers()
+        restore_lines = []
+        if restored:
+            stashed = 0                                    # 剛移走的也放回來了，不用再說「上次沒存」
+            restore_lines.append(f"↩ 上次沒存進照片的 {restored} 個放回來，這次一起存（不要的取消勾選）"
+                                 + (f"；還有 {left} 個，再按一次捷徑" if left else ""))
+            out(restore_lines[0])
         waiting = len(queue.due())
         if not is_online():
             msg = "◷ 沒有網路，沒辦法更新"
             if waiting:
                 msg += f"\n◷ 還有 {waiting} 個離線時記下的連結，有網路時再按一次捷徑就會補下載"
-            else:
+            elif not restored:
                 msg += "（要下載的話：在 app 裡按「分享」→ Magpie）"
             out(msg)
-            ios_shortcut.write_notice(msg)
+            ios_shortcut.write_notice("\n".join(restore_lines + [msg]))
             return 0
-        update_lines = _update_from_shortcut(version, out)
+        update_lines = _update_from_shortcut(version, out) + restore_lines
         if not waiting:
-            ios_shortcut.write_notice("\n".join(update_lines + ["要下載：在 app 裡按「分享」→ Magpie"]))
+            tail = [] if restored else ["要下載：在 app 裡按「分享」→ Magpie"]
+            ios_shortcut.write_notice("\n".join(update_lines + tail))
             return 0
 
     core.cleanup_tmp()                                     # 上次被中斷留下的暫存（超過 1 小時的）
@@ -380,7 +388,37 @@ def cmd_doctor(check_network=True):
     if not found or any_bad:
         _out(f"    {cookiehelp.short_line()}（或打：python run.py cookies）")
     _out(f"  離線佇列：{len(queue.load())} 個；待存照片：{len([p for p in paths.inbox().iterdir() if media.is_media(p)])} 個")
+    for line in shortcut_check_lines():
+        _out(line)
     return 0
+
+
+STUCK_AFTER = 10 * 60                 # inbox 的檔案放超過 10 分鐘：捷徑應該早就拿走了
+LEFTOVER_RECENT = 14 * 24 * 3600      # doctor 看最近兩週
+
+
+def shortcut_check_lines(now=None):
+    """doctor：捷徑有沒有把 inbox 的檔案拿走（只看時間和個數，不印檔名）。都正常回傳一行 ✓。"""
+    now = time.time() if now is None else now
+    lines = []
+    stuck = [p for p in paths.inbox().iterdir() if p.is_file() and media.is_media(p)
+             and now - p.stat().st_mtime > STUCK_AFTER]
+    recent = [e for e in core.leftover_log() if now - float(e.get("time", 0) or 0) < LEFTOVER_RECENT]
+    if not stuck and not recent:
+        return ["  捷徑：✓ 最近兩週下載的檔案都有被捷徑拿走"]
+    if stuck:
+        lines.append(f"  捷徑：⚠ inbox 裡有 {len(stuck)} 個檔案放了超過 10 分鐘，捷徑沒有拿走")
+    if recent:
+        last = recent[-1]
+        when = time.strftime("%m-%d %H:%M", time.localtime(float(last.get("time", 0) or 0)))
+        lines.append(f"  捷徑：⚠ 最近兩週有 {len(recent)} 次下載完捷徑沒把檔案拿走（最近一次 {when}，{last.get('count', 0)} 個）")
+    lines += [
+        "    可能是在選擇清單按了取消，或捷徑設定有問題。檢查捷徑（見 docs/捷徑設定.md 第 3 版）：",
+        "    · 「Get file from」的資料夾選 a-Shell、路徑 Magpie/inbox，Error If Not Found 要關",
+        "    · If there's no input 選 Continue；存到照片那一步有沒有出現紅字錯誤",
+        f"    · 沒存到的在「檔案」app › a-Shell › Magpie › downloads › {core.LEFTOVER_DIR}；直接按一次捷徑會放回來一起存",
+    ]
+    return lines
 
 
 def cmd_cookies(rest):

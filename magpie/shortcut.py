@@ -1,5 +1,6 @@
 """iPhone 的「Magpie」捷徑：捷徑版本、給捷徑看的結果（notice.txt）、捷徑裡要填的指令。
 
+捷徑第 3 版：If there's no input 選 Continue（直接按＝更新）、Get File from Folder 的 Error If Not Found 關掉（沒檔案時不報錯）。
 捷徑第 2 版起：
 - 指令會先看 ~/Documents/Magpie/app/run.py 在不在：在就直接跑（沒網路也能用）；
   不在就從 GitHub 下載 install.py 安裝（只有第一次、而且要有網路），裝好接著下載。
@@ -16,7 +17,9 @@ from pathlib import Path
 
 from . import jsonfile, paths
 
-CURRENT_VERSION = 2                     # 改了捷徑（docs/捷徑設定.md）就加一，舊捷徑的使用者會收到提醒
+CURRENT_VERSION = 3                     # 捷徑的最新設計（docs/捷徑設定.md）；改了捷徑就加一
+LINK_VERSION = 2                        # README「安裝」的 iCloud 連結是第幾版：開發者分享新連結、README 換好之後才改成跟 CURRENT_VERSION 一樣
+# 提醒「請重新加入」只看 min(CURRENT_VERSION, LINK_VERSION)：新連結還沒放上 README 之前，不會叫大家去加一個一樣舊的捷徑。
 UPDATE_PAGE = "https://github.com/Yeep112/Magpie#安裝"     # README 的「安裝」：放最新的捷徑連結
 INSTALL_URL = "https://raw.githubusercontent.com/Yeep112/Magpie/main/install.py"
 REMIND_EVERY = 24 * 3600                # 舊捷徑的提醒：一天最多停下來顯示一次
@@ -39,8 +42,13 @@ def version_of(shortcut_flag, version):
     return 1 if shortcut_flag else 0
 
 
+def required_version():
+    """要提醒重新加入的界線：README 上真的拿得到的最新捷徑。"""
+    return min(CURRENT_VERSION, LINK_VERSION)
+
+
 def outdated(version):
-    return 0 < version < CURRENT_VERSION
+    return 0 < version < required_version()
 
 
 def outdated_text():
@@ -48,13 +56,14 @@ def outdated_text():
 
 
 def latest_version(source=None):
-    """硬碟上這個檔案寫的捷徑版本。剛用 update 換成新版程式時，記憶體裡的 CURRENT_VERSION 還是舊的，要讀檔案才知道新的。"""
+    """硬碟上這個檔案寫的、要提醒重新加入的捷徑版本（CURRENT_VERSION 和 LINK_VERSION 取小的）。
+    剛用 update 換成新版程式時，記憶體裡的還是舊的，要讀檔案才知道新的。"""
     try:
         text = Path(source or __file__).read_text(encoding="utf-8")
     except OSError:
-        return CURRENT_VERSION
-    m = re.search(r"^CURRENT_VERSION = (\d+)", text, re.M)
-    return int(m.group(1)) if m else CURRENT_VERSION
+        return required_version()
+    found = [int(m.group(1)) for m in re.finditer(r"^(?:CURRENT|LINK)_VERSION = (\d+)", text, re.M)]
+    return min(found) if found else required_version()
 
 
 def shortcut_status_line(version, latest=None):

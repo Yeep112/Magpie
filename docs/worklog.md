@@ -6,6 +6,20 @@
 
 - （目前沒有）
 
+## v0.6.3（2026-12-16）— 捷徑第 3 版、doctor 檢查捷徑、直接按捷徑放回未存進照片｜狀態：已推 pending
+
+使用者 00:27 貼回改進清單（3 項全做）。起因：00:09 直接按捷徑更新時「Get file from a-Shell」報 The file doesn't exist（Error If Not Found 沒關）。
+- 捷徑第 3 版：`shortcut.CURRENT_VERSION = 3`（`COMMAND` 帶 `--shortcut-version 3`）。新增 `LINK_VERSION = 2`（README「安裝」的 iCloud 連結是第幾版）、
+  `required_version()` = 兩個取小的；`outdated()`、`latest_version()`（讀硬碟上兩個值取小的）、通知的「捷徑有新版」都看它。
+  **使用者分享第 3 版的 iCloud 連結後**：README「安裝」換連結、第 2 版字樣改第 3 版、`LINK_VERSION = 3`，那一版起第 2 版的人才會被提醒重新加入。
+  docs/捷徑設定.md 加「第 3 版改了什麼」（第 2 → 3 版手機上改 3 個地方）；發佈與更新.md、開發者一節寫 LINK_VERSION。
+- doctor：`core.stash_inbox()` 每次移走 inbox 剩下的檔案就記一筆 `leftover_log.json`（時間、個數，留 10 筆，不記檔名）；
+  `cli.shortcut_check_lines()`：inbox 有放超過 10 分鐘的、或最近兩週有移走紀錄 → ⚠ 加上要檢查的捷徑設定；都沒有 → ✓。
+- 直接按捷徑：`core.restore_leftovers(limit=30)` 把 downloads/未存進照片 裡照片收得下的（photo_ok）最新 30 個放回 inbox，
+  捷徑照常存（2 個以上會跳選擇清單，沒勾的被捷徑的 rm 刪掉——取消勾選本來就是「不要」）。有放回時通知加「↩ 上次沒存進照片的 N 個放回來…」，
+  不再說「上次有 N 個沒存」，也不說「要下載：…」。沒網路也會放回。分享下載時不放回。
+- 測試：tests/test_v063.py；test_v051 的 latest_version 測試改看 required_version()。
+
 ## v0.6.2（2026-12-15）— 通知說檔案在哪、自動更新放到回到捷徑之後｜狀態：已推 pending
 
 使用者 23:40 貼回上一版的改進清單（4 項全做）。

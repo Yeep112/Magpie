@@ -264,7 +264,45 @@ def stash_inbox():
     dest_dir.mkdir(parents=True, exist_ok=True)
     for p in left:
         shutil.move(str(p), str(media.unique_path(dest_dir, p.name)))
+    _note_leftover(len(left))
     return len(left)
+
+
+LEFTOVER_LOG = "leftover_log.json"
+LEFTOVER_LOG_KEEP = 10
+RESTORE_MAX = 30                     # 直接按捷徑時一次最多放回幾個（太多的話選擇清單很長）
+
+
+def _note_leftover(n, now=None):
+    """記下「上次捷徑沒把檔案拿走」（給 doctor 看；只有時間和個數，沒有檔名）。"""
+    log = jsonfile.read(paths.home() / LEFTOVER_LOG, [])
+    log = log if isinstance(log, list) else []
+    log.append({"time": time.time() if now is None else now, "count": n})
+    jsonfile.write(paths.home() / LEFTOVER_LOG, log[-LEFTOVER_LOG_KEEP:])
+
+
+def leftover_log():
+    log = jsonfile.read(paths.home() / LEFTOVER_LOG, [])
+    return [e for e in log if isinstance(e, dict)] if isinstance(log, list) else []
+
+
+def restore_leftovers(limit=RESTORE_MAX):
+    """直接按捷徑時：把 downloads/未存進照片 裡的照片、影片放回 inbox，讓捷徑這次一起存進照片（最新的先）。
+    回傳 (放回幾個, 還剩幾個)。純聲音等照片收不了的不動。"""
+    src = paths.downloads() / LEFTOVER_DIR
+    if not src.is_dir():
+        return 0, 0
+    files = [p for p in src.iterdir() if p.is_file() and media.is_media(p) and media.photo_ok(p)]
+    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    inbox = paths.inbox()
+    moved = 0
+    for p in files[:limit]:
+        try:
+            shutil.move(str(p), str(media.unique_path(inbox, p.name)))
+            moved += 1
+        except OSError:
+            pass
+    return moved, len(files) - moved
 
 
 def finish_inbox(cfg=None):

@@ -104,13 +104,13 @@ class LatestVersionTest(unittest.TestCase):
         self.assertEqual(shortcut.latest_version(f), 7)
 
     def test_falls_back_to_memory(self):
-        self.assertEqual(shortcut.latest_version(self.dir / "沒有這個檔案.py"), shortcut.CURRENT_VERSION)
+        self.assertEqual(shortcut.latest_version(self.dir / "沒有這個檔案.py"), shortcut.required_version())
         f = self.dir / "shortcut.py"
         f.write_text("沒有版本\n", encoding="utf-8")
-        self.assertEqual(shortcut.latest_version(f), shortcut.CURRENT_VERSION)
+        self.assertEqual(shortcut.latest_version(f), shortcut.required_version())
 
     def test_real_file_matches_memory(self):
-        self.assertEqual(shortcut.latest_version(), shortcut.CURRENT_VERSION)
+        self.assertEqual(shortcut.latest_version(), shortcut.required_version())
 
     def test_status_line(self):
         self.assertIn("不用重新加入", shortcut.shortcut_status_line(2, latest=2))
