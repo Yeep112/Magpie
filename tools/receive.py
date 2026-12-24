@@ -5,6 +5,8 @@
 3. 套用到你的資料夾，在你的電腦上再跑一次全部測試
 4. 都通過 → 推到 main（發佈）。手機上的 Magpie 下次有網路時會自動更新到這一版
 任何一步沒過：不發佈，資料夾恢復原狀。
+第 2 步之後，用你電腦上現在這一版檢查新版（v0.6.6）：多了會連網、叫別的程式的地方，或動到檢查本身，才會停下來問你；
+從 Yeep Hub 在背景收時直接跳出視窗問。
 """
 import glob
 import json
@@ -174,7 +176,22 @@ def _rm():
         return None
 
 
-def receive(log=print, wait=True, root=None, ci=None, tests=None):
+def approve(git, version, log):
+    """用這台電腦上現在這一版檢查新版（tools/updategate.py，從 yeep-core 整份複製；使用者 2026-12-25）。
+    一定要在執行新版的任何東西（包括測試）之前。多了會連網、叫別的程式的地方才會停下來問；檢查不了也不能當作沒事。"""
+    try:
+        here = str(Path(__file__).resolve().parent)
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import updategate
+        ok, _text = updategate.approve(str(git.root), "origin/main", "origin/pending", "Magpie", version, log=log, git=git.exe)
+        return ok
+    except Exception as e:  # noqa: BLE001
+        log(f"✗ 檢查新版的程式跑不起來（{type(e).__name__}: {e}），先不收。把這段貼給 Claude。")
+        return False
+
+
+def receive(log=print, wait=True, root=None, ci=None, tests=None, gate=None):
     """可以在資料夾雙擊收更新.bat，也可以從 Yeep Hub 收（同一個 bat，Yeep Hub 多設 YEEP_RECEIVE_BY=yeephub）；
     兩邊用 .git/yeep-receive.json 互相提醒：另一邊正在收就不開始，收完記下誰收了哪一版。"""
     root = Path(root or ROOT)
@@ -196,7 +213,7 @@ def receive(log=print, wait=True, root=None, ci=None, tests=None):
         del seen[:-200]
         return log(*parts)
     try:
-        return _receive(tee, wait, root, ci, tests, out)
+        return _receive(tee, wait, root, ci, tests, out, gate or approve)
     finally:
         if rm:
             if out.get("version"):
@@ -206,7 +223,7 @@ def receive(log=print, wait=True, root=None, ci=None, tests=None):
                 rm.cancel(str(root), prev)       # 沒有東西可收：不蓋掉上一次的紀錄
 
 
-def _receive(log, wait, root, ci, tests, out):
+def _receive(log, wait, root, ci, tests, out, gate):
     exe = find_git()
     if not exe:
         log("✗ 找不到 git。請先安裝 GitHub Desktop（https://desktop.github.com）。")
@@ -269,6 +286,9 @@ def _receive(log, wait, root, ci, tests, out):
                 f"{time.strftime('%H:%M', time.localtime(RATE['reset'] or time.time() + 3600))} 以後再收一次就好。")
             return 1
         log("✗ 雲端測試沒有全部通過，這一版不發佈。")
+        return 1
+
+    if has_main and old_ver and not gate(git, new_ver, log):
         return 1
 
     log("3/4 套用到你的資料夾並在你的電腦上測試…")
