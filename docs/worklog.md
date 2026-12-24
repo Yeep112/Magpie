@@ -6,6 +6,11 @@
 
 - （目前沒有）
 
+## v0.6.4（2026-12-24，Yeep Hub 對話）— 會涉及使用者隱私的改動先問（只改規則）｜狀態：已推 pending
+
+使用者 20:39 要求寫進每個 Yeep 軟體的 repo：「如果有任何對話需要更改任何東西 要涉及我的隱私的時候在那個對話提醒『這樣做會涉及我的隱私』再三跟我確認 除非我同意 不然就是忽略不做」。
+- `CLAUDE.md`、`AGENTS.md` 多「會涉及使用者隱私的改動」。原稿在 Yeep Hub 的 `CLAUDE.md`，要改先改那裡，再用 Yeep Hub 的 `tools/privacy_rule.py <資料夾> --write` 放過來。程式沒有改。
+
 ## v0.6.3（2026-12-16）— 捷徑第 3 版、doctor 檢查捷徑、直接按捷徑放回未存進照片｜狀態：已推 pending
 
 使用者 00:27 貼回改進清單（3 項全做）。起因：00:09 直接按捷徑更新時「Get file from a-Shell」報 The file doesn't exist（Error If Not Found 沒關）。
