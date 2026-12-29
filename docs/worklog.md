@@ -4,6 +4,8 @@
 
 ## 進行中
 
+- **`claude/rules` 分支，等下一版合進來一起收**（2026-12-29，Yeep Hub 對話；使用者 20:03 同意）：`.github/claim_cleanup.py` 多清 `claude/*`（內容全部在 main、14 天沒動、不是 `claude/rules` 才刪；有沒發佈過的就留著）。和 yeep-core 1.18.0 同一份，只動 `.github/`，程式沒有改。
+
 - （目前沒有）
 
 ## v0.6.8（2026-12-27，Tallomi 對話）— 共用規則加「測試：通過的不重跑，被打斷只補跑剩下的」（只改規則）｜狀態：已推 pending
