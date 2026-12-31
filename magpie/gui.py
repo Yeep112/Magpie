@@ -13,11 +13,12 @@ import time
 from pathlib import Path
 
 from . import __version__, cli, config, desktop, history, network, paths, queue as linkqueue, sites, updater
-from .legal import DISCLAIMER
+from .legal import DISCLAIMER, PRIVACY
 
 QUALITY = (("最高畫質", "best"), ("1080p", "1080"), ("720p", "720"), ("480p", "480"))
 AUTO_QUEUE_MS = 60 * 1000          # 每 60 秒看一次：有網路、離線佇列有東西，就自動補下載
 AUTO_QUEUE_FIRST_MS = 3 * 1000     # 打開視窗 3 秒後先看一次（v0.5.4：從 Yeep Hub 按「開啟」就會補下載，不用等 1 分鐘）
+COLORS = {"sub": "#4b4b4b", "ok": "#1b7f3b", "err": "#b3261e", "info": "#3a5a8c"}     # 小字和底色至少 4.5:1（tests/test_launch.py 量）
 CURSOR_END_CLASSES = ("TEntry", "Entry", "TCombobox", "TSpinbox", "Spinbox")
 
 
@@ -42,6 +43,16 @@ def install_cursor_end(root):
             pass
     for cls in CURSOR_END_CLASSES:
         root.bind_class(cls, "<FocusIn>", to_end, add="+")
+
+
+def install_enter(root):
+    """只用鍵盤（v0.7.0）：Tab 走到按鈕、勾選框、下拉按鈕之後，Enter 也能按（Tk 本來只認空白鍵）。"""
+    def press(event):
+        event.widget.event_generate("<space>")
+        return "break"
+    for cls in ("TButton", "TCheckbutton", "TMenubutton"):
+        for key in ("<Return>", "<KP_Enter>"):
+            root.bind_class(cls, key, press)
 
 
 def subtitle_wrap(width, reserved=0):
@@ -205,7 +216,7 @@ class App:
         self.family = base
         style = ttk.Style(root)
         style.configure("Title.TLabel", font=(base, 18, "bold"))
-        style.configure("Sub.TLabel", foreground="#555555")
+        style.configure("Sub.TLabel", foreground=COLORS["sub"])
         style.configure("Big.TButton", font=(base, 11, "bold"), padding=(16, 6))
 
         root.columnconfigure(0, weight=1)
@@ -222,6 +233,7 @@ class App:
             self.log(f"⚠ 還沒安裝 {'、'.join(missing)}：按下面的「更新下載引擎」安裝（需要網路）", "err")
         self._refresh_queue()
         install_cursor_end(root)
+        install_enter(root)
         if check_updates:
             # 其他使用者的電腦（不是 git 資料夾）：每天在背景檢查一次你發佈的新版
             threading.Thread(target=updater.startup_check, args=(self.cfg, network.online, self.worker.say),
@@ -297,6 +309,8 @@ class App:
         self.audio_var = tk.BooleanVar(value=bool(self.cfg.get("audio_only")))
         self.audio_chk = ttk.Checkbutton(f, text="只要聲音", variable=self.audio_var, command=self._save_options)
         self.audio_chk.grid(row=0, column=2, padx=(16, 0))
+        self.status = ttk.Label(f, text="待命中", style="Sub.TLabel", anchor="e")      # v0.7.0：從最下面移上來，窄視窗放大字時「還有 N 件」才不會被切掉
+        self.status.grid(row=0, column=5, sticky="e", padx=(16, 12))
         self.folder_btn = ttk.Button(f, text="開啟下載資料夾", command=lambda: open_folder(paths.downloads()))
         self.folder_btn.grid(row=0, column=6, sticky="e")
 
@@ -312,9 +326,9 @@ class App:
         self.scroll = ttk.Scrollbar(f, orient="vertical", command=self.text.yview)
         self.scroll.grid(row=0, column=1, sticky="ns")
         self.text.configure(yscrollcommand=self.scroll.set)
-        self.text.tag_configure("ok", foreground="#1b7f3b")
-        self.text.tag_configure("err", foreground="#b3261e")
-        self.text.tag_configure("info", foreground="#3a5a8c")
+        self.text.tag_configure("ok", foreground=COLORS["ok"])
+        self.text.tag_configure("err", foreground=COLORS["err"])
+        self.text.tag_configure("info", foreground=COLORS["info"])
         self.text.tag_configure("head", font=(self.family, 10, "bold"))
 
     def _build_bottom(self):
@@ -338,10 +352,8 @@ class App:
                 self.cookies_menu.add_command(label=label, command=action)
         self.cookies_btn["menu"] = self.cookies_menu
         self.cookies_btn.grid(row=0, column=3, padx=(8, 0))
-        self.legal_btn = ttk.Button(f, text="免責聲明", command=self.show_disclaimer)
+        self.legal_btn = ttk.Button(f, text="聲明、隱私", command=self.show_disclaimer)
         self.legal_btn.grid(row=0, column=4, padx=(8, 0))
-        self.status = ttk.Label(f, text="待命中", style="Sub.TLabel", anchor="e")
-        self.status.grid(row=0, column=5, sticky="e")
 
     # ---- 動作 ----
     def log(self, msg, tag=None):
@@ -459,11 +471,18 @@ class App:
         bar = ttk.Frame(win, padding=(12, 0, 12, 12))
         bar.grid(row=1, column=0, columnspan=2, sticky="ew")
         bar.columnconfigure(0, weight=1)
-        ttk.Label(bar, text="雙擊一列：打開檔案所在的資料夾", style="Sub.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(bar, text="雙擊一列（或按 Enter）：打開檔案所在的資料夾", style="Sub.TLabel").grid(row=0, column=0, sticky="w")
         ttk.Button(bar, text="重新整理", command=self._fill_history).grid(row=0, column=1)
         tree.bind("<Double-1>", self._open_history_item)
+        tree.bind("<Return>", self._open_history_item)
+        win.bind("<Escape>", lambda e: win.destroy())
         self.history_win, self.history_tree, self.history_scroll = win, tree, sb
         self._fill_history()
+        rows = tree.get_children()
+        if rows:                                      # 打開就可以用 ↑ ↓ 選、Enter 打開，不用先拿滑鼠點一下
+            tree.selection_set(rows[0])
+            tree.focus(rows[0])
+        tree.focus_set()
 
     def _fill_history(self):
         tree = self.history_tree
@@ -504,7 +523,7 @@ class App:
 
     def show_disclaimer(self):
         from tkinter import messagebox
-        messagebox.showinfo("免責聲明", DISCLAIMER, parent=self.root)
+        messagebox.showinfo("免責聲明、你的資料", DISCLAIMER + "\n\n" + PRIVACY, parent=self.root)
 
     def _refresh_queue(self):
         n = len(linkqueue.load())
@@ -610,6 +629,29 @@ class _SelfTestEngine:
         return [Download(path=p, title="selftest")]
 
 
+def keyboard_problems(app, root):
+    """自我檢查（v0.7.0）：從網址框一直按 Tab，每個按鈕都要走得到；Enter 按得下去；下拉選單以外不用滑鼠。"""
+    want = ("url_entry", "paste_btn", "download_btn", "quality_box", "audio_chk", "folder_btn",
+            "history_btn", "queue_btn", "engines_btn", "cookies_btn", "legal_btn")
+    seen, w = [], app.url_entry
+    for _ in range(60):
+        if str(w) in seen:
+            break
+        seen.append(str(w))
+        w = w.tk_focusNext()
+    problems = [f"只用 Tab 走不到：{n}" for n in want if str(getattr(app, n)) not in seen]
+    before = app.audio_var.get()
+    app.audio_chk.focus_force()
+    root.update()
+    app.audio_chk.event_generate("<Return>")
+    root.update()
+    if app.audio_var.get() == before:
+        problems.append("走到「只要聲音」按 Enter 沒有反應")
+    app.audio_var.set(before)
+    app._save_options()
+    return problems
+
+
 def cursor_end_problems(app, root):
     """自我檢查：網址框點進去（得到焦點）時，游標要在文字最後、不全選。"""
     entry = app.url_entry
@@ -639,12 +681,12 @@ def selftest(screenshot=None, out=print):
     problems = []
     root = None
     try:
-        root = tk.Tk()
         engines = {"ytdlp": _SelfTestEngine, "gallerydl": _SelfTestEngine, "ogmeta": _SelfTestEngine}
-        app = App(root, Worker(engines=engines, is_online=lambda: True))
-        for scale in (None, 1.25):
-            if scale:
+        for scale in (1.25, None):
+            root = tk.Tk()
+            if scale:                                # 建畫面之前就要設，字才會真的變大（v0.7.0 以前設了沒有作用）
                 root.tk.call("tk", "scaling", scale * 96 / 72)
+            app = App(root, Worker(engines=engines, is_online=lambda: True))
             for size in ("980x640", "720x480"):
                 root.geometry(size)
                 root.update()
@@ -656,7 +698,10 @@ def selftest(screenshot=None, out=print):
                 wrap = int(str(app.subtitle.cget("wraplength")))
                 if wrap > root.winfo_width():
                     problems.append(f"{size} 副標題換行寬度 {wrap} 比視窗寬（{root.winfo_width()}）")
+            if scale:
+                root.destroy()
         problems.extend(cursor_end_problems(app, root))
+        problems.extend(keyboard_problems(app, root))
         from unittest import mock
         with mock.patch("magpie.updater.maybe_auto_update", return_value=None):
             app.url_var.set("看看這個 https://youtu.be/selftest")
@@ -672,6 +717,8 @@ def selftest(screenshot=None, out=print):
         root.update()
         if not app.history_tree.get_children():
             problems.append("最近下載是空的（應該有剛才那一筆）")
+        if not app.history_tree.selection():
+            problems.append("最近下載打開時沒有先選第一筆（只用鍵盤的人要先拿滑鼠點）")
         hw = app.history_win
         for w, name in ((app.history_tree, "history_tree"), (app.history_scroll, "history_scroll")):
             if not w.winfo_ismapped() or w.winfo_rootx() + w.winfo_width() > hw.winfo_rootx() + hw.winfo_width() + 1:

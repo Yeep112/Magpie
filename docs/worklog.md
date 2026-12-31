@@ -4,9 +4,16 @@
 
 ## 進行中
 
-- **`claude/rules` 分支，等下一版合進來一起收**（2026-12-29，Yeep Hub 對話；使用者 20:03 同意）：`.github/claim_cleanup.py` 多清 `claude/*`（內容全部在 main、14 天沒動、不是 `claude/rules` 才刪；有沒發佈過的就留著）。和 yeep-core 1.18.0 同一份，只動 `.github/`，程式沒有改。
-
 - （目前沒有）
+
+## v0.7.0（2026-12-31，Yeep Hub 對話）— 給別人用之前的 20 件事，剩下的五件補完｜狀態：已推 pending
+
+使用者 2026-12-31 13:44「好 把沒有完成的都做完」。`claude/rules`（20 件事的規則、`claim_cleanup.py` 清舊的 `claude/*`）一起合進來。
+- `docs/隱私.md`：連到哪裡、送出什麼、怎麼全部刪掉（iPhone、電腦）；電腦版「免責聲明」按鈕改成「聲明、隱私」（`legal.PRIVACY`）。`tests/test_launch.py` 比對程式裡寫的每一個網站。
+- README：網站表加整理的月份和「不是即時檢查」；「上千個網站多半可以」沒有根據，改掉。README、`notify.py` 的 bot 範例名稱拿掉（那是使用者自己的）。
+- 鍵盤：Enter 也能按按鈕、勾選框、下拉按鈕（`install_enter`）；「最近下載」打開就選好第一筆、Enter 打開資料夾、Esc 關。視窗自我檢查多了 `keyboard_problems`。
+- 顏色集中在 `gui.COLORS`，測試量對比。
+- 下載、更新、收更新的程式沒有動。
 
 ## v0.6.8（2026-12-27，Tallomi 對話）— 共用規則加「測試：通過的不重跑，被打斷只補跑剩下的」（只改規則）｜狀態：已推 pending
 - 使用者 2026-12-27 19:36（Tallomi 對話）：「如果之前全部通過 就不用重跑了？」「對於其他軟體也是如此 一起放入repo吧」。`CLAUDE.md` 加一節「測試：通過的不重跑，被打斷只補跑剩下的」（原稿在 Yeep Hub 的 `CLAUDE.md`，用它的 `tools/privacy_rule.py --write` 放）；程式沒有改。

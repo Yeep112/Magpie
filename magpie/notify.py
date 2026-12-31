@@ -1,4 +1,4 @@
-"""下載完傳 Telegram 通知（可選）：用你自己的 bot（例如 @yeep_assistant_bot）傳訊息給你。
+"""下載完傳 Telegram 通知（可選）：用你自己的 bot傳訊息給你。
 
 設定一次就好（在 a-Shell 或電腦的命令列打，不要把 token 貼到任何聊天裡）：
   python run.py telegram <你的 bot token>

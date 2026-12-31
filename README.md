@@ -6,6 +6,7 @@
 - **沒網路也能按**：先把連結記下來，下次有網路時自動補下載。
 - **每天自動更新**：只會更新到開發者測試、發佈過的版本。
 - 免費。
+- 連到哪裡、誰看得到什麼、怎麼全部刪掉：**[誰看得到你的資料](docs/隱私.md)**。
 
 > ⚠️ 使用前請先看 [免責聲明](#免責聲明)。
 
@@ -48,6 +49,8 @@
 
 ## 支援的網站
 
+2026 年 12 月整理。✓ = 有專門做的下載方式；△ = 有條件，看備註。網站常改版，這張表不是即時檢查的結果：突然抓不到時先按更新。
+
 | 網站 | 狀態 | 備註 |
 |---|---|---|
 | YouTube | ✓ | 影片、Shorts；`audio_only=true` 可以只抓聲音 |
@@ -58,7 +61,7 @@
 | TikTok | ✓ | |
 | Weverse | △ | 藝人貼文、粉絲貼文的照片（Magpie 借用 yt-dlp 的 Weverse 登入讀貼文）；直播、影片交給 yt-dlp；**一定要 weverse.io 的 cookies** |
 | Threads | △ | Magpie 自己讀貼文資料（下載引擎不支援 Threads）；圖集、影片都抓；有些貼文要 threads.com 的 cookies |
-| 其他網站 | △ | yt-dlp 支援的上千個網站多半可以 |
+| 其他網站 | △ | 交給 yt-dlp、gallery-dl 試試看；它們自己寫的支援清單很長，Magpie 沒有一個一個試過 |
 
 每個網站會依序試好幾種下載方式，一種不行就換下一種。
 
@@ -122,7 +125,7 @@ python ~/Documents/Magpie/app/run.py config save_to=files quality=1080
 
 ## 下載完傳 Telegram 通知（可選）
 
-用你自己的 Telegram bot（例如 @yeep_assistant_bot）在下載完傳一則訊息給你：
+用你自己的 Telegram bot在下載完傳一則訊息給你：
 1. 在 Telegram 打開你的 bot，傳任意一句話給它。
 2. 在 a-Shell（或電腦的命令列）打：`python ~/Documents/Magpie/app/run.py telegram 你的bot-token`
    會自動找到你的聊天、傳一則測試訊息。

@@ -1,4 +1,4 @@
-"""免責聲明（README、DISCLAIMER.md、安裝時、help 都會顯示同一段）。"""
+"""免責聲明（README、DISCLAIMER.md、安裝時、help 都會顯示同一段）和「你的資料」（電腦版的按鈕；完整的在 docs/隱私.md）。"""
 
 DISCLAIMER = """免責聲明
 ・Magpie 是給個人備份、離線觀看用的工具；下載內容的著作權屬於原作者或權利人。
@@ -8,3 +8,11 @@ DISCLAIMER = """免責聲明
   帳號被限制或停權、資料遺失或其他損害，一概由使用者自行負責，與開發者無關。
 ・本軟體與 Instagram、Facebook、Threads、Weverse、YouTube、Pinterest、X、TikTok 等平台沒有任何關係，
   也沒有獲得它們的授權或背書。"""
+
+
+PRIVACY = """你的資料
+・做 Magpie 的人不會收到任何東西；下載在你自己的裝置上做。
+・會連到：你貼的網站（有放 cookies 時，它知道是你的帳號）、GitHub（檢查新版）、
+  Python 套件庫（更新下載引擎）、你自己設定的 Telegram（會有下載的網址）。
+・全部刪掉：刪掉程式資料夾，和「文件 › Magpie」（iPhone：a-Shell › Magpie）。
+  完整說明：程式資料夾的 docs › 隱私.md"""
