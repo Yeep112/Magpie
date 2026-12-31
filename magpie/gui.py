@@ -672,6 +672,7 @@ def cursor_end_problems(app, root):
 
 def selftest(screenshot=None, out=print):
     """雲端測試用：開視窗 → 兩種大小、125% 縮放都檢查排版 → 用假的引擎下載一次 → 截圖 → 關閉、清掉暫存資料。"""
+    import gc
     import shutil
     import tempfile
     import tkinter as tk
@@ -700,6 +701,8 @@ def selftest(screenshot=None, out=print):
                     problems.append(f"{size} 副標題換行寬度 {wrap} 比視窗寬（{root.winfo_width()}）")
             if scale:
                 root.destroy()
+                app = root = None                    # 在主執行緒收乾淨：留給背景執行緒收的話，Mac 的 Tcl 會直接中止整個程式
+                gc.collect()
         problems.extend(cursor_end_problems(app, root))
         problems.extend(keyboard_problems(app, root))
         from unittest import mock
